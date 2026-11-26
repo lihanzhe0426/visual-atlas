@@ -1,0 +1,20 @@
+# 构建与临时产物
+node_modules/
+.tmp/
+.tmp-*/
+temp_*
+*.log
+
+# 系统
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# 本机私有（不入库）
+sources/_private/
+*.local.html
+
+# 导出产物（体积大、可重建）
+deck/build/out/
+*.pdf
+*.pptx

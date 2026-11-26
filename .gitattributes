@@ -1,0 +1,19 @@
+* text=auto eol=lf
+
+*.html text eol=lf
+*.css  text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+
+# 二进制：不做行尾转换、不做文本 diff
+*.ktx2  binary
+*.webp  binary
+*.png   binary
+*.jpg   binary
+*.mp4   binary
+*.woff2 binary
+
+# 原始归档件：字节保真，不做行尾转换、不做 diff
+# 这条必须带 -text，否则 eol=lf 会在 checkout 时改写字节，SHA-256 校验随之失效
+sources/originals/** -text -diff
