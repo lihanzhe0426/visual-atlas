@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>04 对比</title>
+<link rel="stylesheet" href="../../tokens/slots.css">
+<link rel="stylesheet" data-theme href="../../tokens/theme-academic-light.css">
+<link rel="stylesheet" href="../css/deck.css">
+<script>
+(function () {
+  var m = new URLSearchParams(location.search).get("theme");
+  if (m) document.querySelector("link[data-theme]").href = "../../tokens/theme-" + m + ".css";
+})();
+</script>
+</head>
+<body class="slide">
+<div class="slide__inner">
+  <p class="slide__kicker">两种扩张，两种代价</p>
+
+  <h1 class="slide__title">2015 年前靠外汇占款，之后靠主动投放</h1>
+
+  <div class="slide__body">
+    <div class="compare">
+      <div class="compare__col">
+        <p class="compare__head">被动投放 &middot; 2015 年前</p>
+        <p class="compare__item">触发者是国际收支顺差，不是央行意图</p>
+        <p class="compare__item">扩张的抵押品是外汇，代价记在储备资产上</p>
+        <p class="compare__item">冲销手段依赖央票与准备金率，操作粗、时滞长</p>
+        <p class="compare__item">留下的痕迹：外储曲线与 M2 曲线同向</p>
+      </div>
+      <div class="compare__col">
+        <p class="compare__head">主动投放 &middot; 2015 年后</p>
+        <p class="compare__item">触发者是央行判断，节奏可以精确到周</p>
+        <p class="compare__item">扩张的抵押品是债券，代价记在银行间杠杆上</p>
+        <p class="compare__item">冲销手段变成期限管理，操作细、依赖交易对手</p>
+        <p class="compare__item">留下的痕迹：银行间利率的波动率上升</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide__foot">
+    <span>来源：中国人民银行资产负债表结构变化 &middot; 2014–2024</span>
+    <span>04 / 08</span>
+  </div>
+</div>
+</body>
+</html>

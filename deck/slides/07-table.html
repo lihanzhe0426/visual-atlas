@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>07 表格</title>
+<link rel="stylesheet" href="../../tokens/slots.css">
+<link rel="stylesheet" data-theme href="../../tokens/theme-academic-light.css">
+<link rel="stylesheet" href="../css/deck.css">
+<script>
+(function () {
+  var m = new URLSearchParams(location.search).get("theme");
+  if (m) document.querySelector("link[data-theme]").href = "../../tokens/theme-" + m + ".css";
+})();
+</script>
+</head>
+<body class="slide">
+<div class="slide__inner">
+  <p class="slide__kicker">三条渠道对照</p>
+
+  <h1 class="slide__title">同一条总量曲线下面，是四张不同的余额表</h1>
+
+  <div class="slide__body">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>渠道</th>
+          <th>谁在操作</th>
+          <th>改变哪张表</th>
+          <th class="num">决策时滞</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>外汇占款</td>
+          <td>结售汇主体，央行被动接盘</td>
+          <td>央行资产端外汇，负债端储备货币</td>
+          <td class="num">以月计</td>
+        </tr>
+        <tr>
+          <td>公开市场操作</td>
+          <td>央行主动，一级交易商配合</td>
+          <td>央行对银行债权，银行超额准备金</td>
+          <td class="num">以周计</td>
+        </tr>
+        <tr>
+          <td>降准</td>
+          <td>央行单方面决定</td>
+          <td>不改变基础货币，只改变货币乘数</td>
+          <td class="num">以季计</td>
+        </tr>
+        <tr>
+          <td>结构性工具</td>
+          <td>央行定向，指定投向</td>
+          <td>特定机构的资产负债表</td>
+          <td class="num">以月计</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="caption">“决策时滞”指从判断到余额表可见的时间，不是政策生效时间。四个量级不同，说明它们不能互相替代。</p>
+  </div>
+
+  <div class="slide__foot">
+    <span>来源：本组依据央行公开操作公告与教材第 10 章整理</span>
+    <span>07 / 08</span>
+  </div>
+</div>
+</body>
+</html>

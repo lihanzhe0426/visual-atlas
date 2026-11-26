@@ -1,0 +1,101 @@
+/* shell.css — 聚合器的外壳。固定用暗色，与幻灯片主题解耦：
+ * 讲的时候外壳要退到背景里，亮色幻灯片放在暗色壳上边界更清楚。
+ */
+
+:root {
+  --shell-bg: #0b0d0f;
+  --shell-fg: #e8e4da;
+  --shell-dim: rgba(232, 228, 218, 0.55);
+  --shell-line: rgba(232, 228, 218, 0.16);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--shell-bg);
+  color: var(--shell-fg);
+  font-family: system-ui, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+}
+
+.stage {
+  position: fixed;
+  inset: 0 0 34px 0;
+  display: grid;
+  place-items: center;
+}
+
+.frame-holder {
+  position: relative;
+  overflow: hidden;
+}
+
+.frame-holder iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  border: 0;
+  transform-origin: top left;
+  background: #ffffff;
+}
+
+.bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px;
+  border-top: 1px solid var(--shell-line);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--shell-dim);
+}
+
+.bar__count {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--shell-fg);
+}
+
+.bar__spacer {
+  flex: 1;
+}
+
+.bar button {
+  appearance: none;
+  border: 1px solid var(--shell-line);
+  background: transparent;
+  color: var(--shell-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.bar button:hover {
+  color: var(--shell-fg);
+  border-color: var(--shell-dim);
+}
+
+.progress {
+  position: fixed;
+  right: 0;
+  bottom: 34px;
+  left: 0;
+  height: 2px;
+  background: var(--shell-line);
+}
+
+.progress__fill {
+  height: 100%;
+  width: 0;
+  background: #ffb347;
+  transition: width 160ms linear;
+}

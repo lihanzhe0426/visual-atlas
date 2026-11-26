@@ -18,3 +18,5 @@ sources/_private/
 deck/build/out/
 *.pdf
 *.pptx
+.tmp-shots/
+.tmp-chrome/

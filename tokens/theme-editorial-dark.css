@@ -1,0 +1,31 @@
+/* theme-editorial-dark — 暗色编辑风
+ *
+ * 取值来源：S05 几猫国产3A大作（24 个 token，本批最完整的一套）。
+ * 用途：技术、产品、趋势类内容；投影环境下对比度高，远处也读得清。
+ * 风险：全页大面积深色在明亮教室里会显得脏，且打印一定变黑块。
+ */
+
+:root {
+  --t-surface: #0b0d0f;
+  --t-surface-sunken: #0b0d0f;        /* 深色主题不设第三层 */
+  --t-surface-raised: #14181b;
+
+  --t-ink: #e8e4da;
+  --t-ink-muted: rgba(232, 228, 218, 0.64);
+  --t-ink-faint: rgba(232, 228, 218, 0.24);
+
+  --t-rule: rgba(232, 228, 218, 0.2);
+
+  --t-accent: #ffb347;
+  --t-accent-hot: #ffc977;
+  --t-on-accent: #0b0d0f;
+
+  --t-warn: #ff5a40;
+  --t-ok: #d2622a;
+  --t-focus: #2b5cff;
+
+  --t-font-display: system-ui, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --t-font-body: system-ui, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --t-font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  --t-track-caps: 0.26em;
+}

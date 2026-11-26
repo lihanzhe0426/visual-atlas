@@ -1,0 +1,58 @@
+/* slots.css — 语义槽位契约
+ *
+ * 这个文件不含任何色值。它只声明「一套演示需要哪些语义位置」，
+ * 具体取值由某个主题文件提供（--t-* 前缀），主题切换就是换一个文件。
+ *
+ * 消费方只写 var(--surface) 这类槽位名，永远不写 var(--t-surface)，
+ * 也不写十六进制色值。scripts/check_tokens.py 会检查这一点。
+ */
+
+:root {
+  /* 面：三层深度。深色主题只有两层，第三层会退化成同一个值 */
+  --surface: var(--t-surface, #ffffff);
+  --surface-sunken: var(--t-surface-sunken, var(--surface));
+  --surface-raised: var(--t-surface-raised, var(--surface));
+
+  /* 字：三档层级 */
+  --ink: var(--t-ink, #14161c);
+  --ink-muted: var(--t-ink-muted, #6b7280);
+  --ink-faint: var(--t-ink-faint, #9aa1ad);
+
+  /* 线：全库只允许 1px 分隔线一种线 */
+  --rule: var(--t-rule, rgba(20, 22, 28, 0.12));
+
+  /* 强调：一个主色一个亮色，其余一律走图表预设 */
+  --accent: var(--t-accent, #1f4e79);
+  --accent-hot: var(--t-accent-hot, var(--accent));
+  --on-accent: var(--t-on-accent, #ffffff);
+
+  /* 语义：只用于标记，不用于装饰 */
+  --warn: var(--t-warn, #a93226);
+  --ok: var(--t-ok, #1e7b4f);
+  --focus: var(--t-focus, #2b5cff);
+
+  /* 字体：display 只用于标题与数字，body 用于正文，mono 用于数据 */
+  --font-display: var(--t-font-display, "Times New Roman", serif);
+  --font-body: var(--t-font-body, var(--font-display));
+  --font-mono: var(--t-font-mono, ui-monospace, "Consolas", monospace);
+
+  /* 全大写小字的字距，是唯一的语气手段 */
+  --track-caps: var(--t-track-caps, 0.12em);
+
+  /* 圆角恒为 0：三份参考实现全部硬直角 */
+  --r: 0;
+
+  /* 字号阶：16:9 画布用 pt，因为 PPTX 只认 pt */
+  --fs-display: 56pt;
+  --fs-title: 32pt;
+  --fs-lead: 22pt;
+  --fs-body: 17pt;
+  --fs-label: 12pt;
+  --fs-foot: 10pt;
+
+  /* 间距阶：四档足够，多了就是没有体系 */
+  --sp-1: 6pt;
+  --sp-2: 12pt;
+  --sp-3: 24pt;
+  --sp-4: 40pt;
+}

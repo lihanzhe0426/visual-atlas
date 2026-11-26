@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "00-template",
+  "title": "条目标题（一句话说清是什么效果）",
+  "one_liner": "它解决什么问题。写成一个具体的困境，不写功能描述。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": ["scroll-pin"],
+    "medium": ["css"],
+    "use_case": ["方法论流程讲解"],
+    "visual_style": ["diagrammatic"]
+  },
+  "when_to_use": [
+    "什么情况下这个效果真的解决问题"
+  ],
+  "when_not_to_use": [
+    "什么情况下它会帮倒忙"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 0,
+    "runtime_kb": 0,
+    "heaviest_file": ""
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "任何能跑 Chrome 90 的设备"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S00",
+    "author": "",
+    "note": ""
+  },
+  "params": [
+    {
+      "name": "参数名",
+      "type": "number",
+      "default": 0,
+      "range": "",
+      "effect": "改了它会发生什么"
+    }
+  ],
+  "pitfalls": [
+    "踩过的坑，写清症状与原因"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": ["为什么不是 safe"],
+    "fallback": "判 screenshot 或 html_only 时必填"
+  },
+  "variants": [],
+  "related": []
+}

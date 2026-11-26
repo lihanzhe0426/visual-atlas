@@ -1,0 +1,344 @@
+/* deck.css — 16:9 幻灯片版式
+ *
+ * 只引用 tokens 的槽位名，零硬编码色值（scripts/check_tokens.py 会拦）。
+ *
+ * 尺寸硬约束：body 固定 960pt × 540pt = 13.333in × 7.5in = PowerPoint LAYOUT_WIDE。
+ * 写成 1920px × 1080px 会让导出后的物理尺寸变成 20in，同字号投影显小一半。
+ *
+ * 版式四区：眉标 / 标题 / 主体 / 页脚。四区固定，换内容不换结构。
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body.slide {
+  box-sizing: border-box;
+  width: 960pt;
+  height: 540pt;
+  overflow: hidden;
+  position: relative;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.slide__inner {
+  position: absolute;
+  top: 40pt;
+  right: 46pt;
+  bottom: 30pt;
+  left: 46pt;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 一区：眉标。全大写、加字距，是全页唯一的「语气标记」 */
+.slide__kicker {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* 二区：标题。写结论，不写名词 */
+.slide__title {
+  margin: var(--sp-2) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.slide__title--display {
+  font-size: var(--fs-display);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+/* 三区：主体。留白由它吃掉 */
+.slide__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+/* 封面与结语：段落紧接标题，不用垂直居中，否则正文会飘到页面中间 */
+.slide--statement .slide__body {
+  justify-content: flex-start;
+  padding-top: var(--sp-3);
+}
+
+/* 四区：页脚。左侧来源，右侧页码 */
+.slide__foot {
+  flex: 0 0 auto;
+  margin-top: var(--sp-2);
+  padding-top: 7pt;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: var(--font-mono);
+  font-size: var(--fs-foot);
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+
+.slide__foot span {
+  font-family: var(--font-mono);
+}
+
+/* 摘要段：一段话，不超过三行 */
+.lead {
+  margin: 0;
+  max-width: 640pt;
+  font-size: var(--fs-lead);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.note {
+  margin: 0;
+  max-width: 620pt;
+  font-size: var(--fs-body);
+  color: var(--ink-muted);
+}
+
+/* 数字：全页只允许一个巨型数字 */
+.figure {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 96pt;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
+.figure__unit {
+  font-family: var(--font-body);
+  font-size: var(--fs-lead);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+  margin-left: 6pt;
+}
+
+.caption {
+  margin: 0;
+  font-size: var(--fs-label);
+  color: var(--ink-muted);
+}
+
+/* 步骤条：四段横向流程。连接线用 1px 边框，不用背景图 */
+.flow {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+.flow__step {
+  flex: 1 1 0;
+  padding: 14pt 14pt 14pt 0;
+  position: relative;
+}
+
+.flow__step + .flow__step {
+  padding-left: 16pt;
+  border-left: 1px solid var(--rule);
+}
+
+.flow__no {
+  margin: 0 0 6pt;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-caps);
+  color: var(--accent);
+}
+
+.flow__name {
+  margin: 0 0 4pt;
+  font-size: 19pt;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.flow__desc {
+  margin: 0;
+  font-size: 14pt;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* 左右对比：两栏 + 中间一条竖线，不用箭头图形 */
+.compare {
+  display: flex;
+  align-items: stretch;
+}
+
+.compare__col {
+  flex: 1 1 0;
+  padding-right: 22pt;
+}
+
+.compare__col + .compare__col {
+  padding-left: 22pt;
+  padding-right: 0;
+  border-left: 1px solid var(--rule);
+}
+
+.compare__head {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.compare__item {
+  margin: 0 0 7pt;
+  font-size: 15pt;
+  line-height: 1.45;
+}
+
+/* 数据表：只用 1px 横线，竖线一律不加 */
+.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15pt;
+}
+
+.data th {
+  padding: 7pt 10pt 7pt 0;
+  text-align: left;
+  font-size: var(--fs-label);
+  font-weight: 400;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--rule);
+}
+
+.data td {
+  padding: 8pt 10pt 8pt 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: baseline;
+}
+
+.data td.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-right: 0;
+}
+
+/* 引文：半页大字，左侧一条竖线 */
+.quote {
+  margin: 0;
+  padding-left: 22pt;
+  border-left: 3pt solid var(--accent);
+  font-family: var(--font-display);
+  font-size: 30pt;
+  line-height: 1.4;
+  font-weight: 400;
+  max-width: 660pt;
+}
+
+.quote__by {
+  margin: 12pt 0 0 22pt;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* 结论条：只此一处允许整块底色。用 div 承载，不放在 p 上 */
+.verdict {
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 12pt 16pt;
+  margin-top: var(--sp-2);
+}
+
+.verdict p {
+  margin: 0;
+  font-size: 19pt;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 封面用：底部一条信息带 */
+.cover__meta {
+  display: flex;
+  gap: var(--sp-4);
+  margin-top: auto;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--rule);
+}
+
+.cover__meta p {
+  margin: 0;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* 图表容器：SVG 宽度锁死，高度自适应 */
+.chart {
+  width: 100%;
+  height: 210pt;
+  display: block;
+}
+
+.chart text {
+  font-family: var(--font-mono);
+  font-size: 11pt;
+  fill: var(--ink-muted);
+}
+
+.chart .bar {
+  fill: var(--accent);
+}
+
+/* 收缩期用灰蓝，与扩张期的深蓝拉开明度差；不引入新色值 */
+.chart .bar--alt {
+  fill: var(--ink-muted);
+}
+
+.chart .axis {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2;
+}
+
+/* 打印：一页一屏 */
+@media print {
+  html,
+  body {
+    margin: 0;
+  }
+
+  body.slide {
+    break-after: page;
+    page-break-after: always;
+  }
+}

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>负样本 03 段落自带底色与边框</title>
+<style>
+  body { width: 960pt; height: 540pt; margin: 0; }
+  /* 故意违反 1.3：把底色与边框放在 p 上，导出后文本框不读这些属性 */
+  p.verdict { background: #1f4e79; border-left: 4pt solid #b9770e; color: #ffffff; padding: 12pt; }
+</style>
+</head>
+<body>
+  <p class="verdict">这一页应当被 check_pptx_safe.py 判为违规。</p>
+</body>
+</html>

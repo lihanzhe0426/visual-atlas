@@ -1,0 +1,19 @@
+{
+  "name": "chart-macro",
+  "purpose": "课程图表的六色。跨文档保持一致，不参与页面配色。",
+  "why_preset_not_theme": "这六个色值作为整页语气色会与语义槽位打架：橙既是强调又是对比，红既是负面又是强调。但图表必须跨文档一致，所以单独封成预设。",
+  "origin": "knowledge/2026-秋/宏观经济学/week13-pre-monetary/PPT逐页设计-11页.md",
+  "colors": {
+    "structure": "#1F4E79",
+    "highlight": "#B9770E",
+    "negative": "#A93226",
+    "positive": "#1E7B4F",
+    "neutral": "#6B7280",
+    "background": "#F3F5F7"
+  },
+  "usage": {
+    "series_order": ["structure", "highlight", "positive", "negative", "neutral"],
+    "rule": "同图最多四色；第五色出现说明该拆图，不是该加色。",
+    "do_not": "不要把这六色当成页面底色或标题色。"
+  }
+}

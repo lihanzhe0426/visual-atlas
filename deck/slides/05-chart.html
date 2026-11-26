@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>05 图表</title>
+<link rel="stylesheet" href="../../tokens/slots.css">
+<link rel="stylesheet" data-theme href="../../tokens/theme-academic-light.css">
+<link rel="stylesheet" href="../css/deck.css">
+<script>
+(function () {
+  var m = new URLSearchParams(location.search).get("theme");
+  if (m) document.querySelector("link[data-theme]").href = "../../tokens/theme-" + m + ".css";
+})();
+</script>
+</head>
+<body class="slide">
+<div class="slide__inner">
+  <p class="slide__kicker">规模与结构 &middot; 示意</p>
+
+  <h1 class="slide__title">总量在放缓，但放缓的不是同一种钱</h1>
+
+  <div class="slide__body">
+    <svg class="chart" viewBox="0 0 780 200" preserveAspectRatio="xMinYMin meet" role="img" aria-label="柱状图为总量增速示意，折线为银行间利率示意">
+      <line class="axis" x1="36" y1="40" x2="36" y2="168"></line>
+      <line class="axis" x1="36" y1="168" x2="748" y2="168"></line>
+      <line class="axis" x1="36" y1="120" x2="748" y2="120"></line>
+      <line class="axis" x1="36" y1="72" x2="748" y2="72"></line>
+
+      <rect class="bar" x="60" y="80" width="64" height="88"></rect>
+      <rect class="bar" x="180" y="52" width="64" height="116"></rect>
+      <rect class="bar" x="300" y="68" width="64" height="100"></rect>
+      <rect class="bar bar--alt" x="420" y="102" width="64" height="66"></rect>
+      <rect class="bar bar--alt" x="540" y="116" width="64" height="52"></rect>
+      <rect class="bar bar--alt" x="660" y="124" width="64" height="44"></rect>
+
+      <polyline class="line" points="92,90 212,70 332,78 452,110 572,124 692,132"></polyline>
+
+      <text x="92" y="186" text-anchor="middle">2020</text>
+      <text x="212" y="186" text-anchor="middle">2021</text>
+      <text x="332" y="186" text-anchor="middle">2022</text>
+      <text x="452" y="186" text-anchor="middle">2023</text>
+      <text x="572" y="186" text-anchor="middle">2024</text>
+      <text x="692" y="186" text-anchor="middle">2025</text>
+
+      <text x="44" y="60" text-anchor="end">高</text>
+      <text x="44" y="172" text-anchor="end">低</text>
+    </svg>
+
+    <p class="caption">柱：货币总量增速（左三为扩张期，右三为收缩期）。线：银行间利率。图中数值为版式示意，使用前替换为实际数据。</p>
+  </div>
+
+  <div class="slide__foot">
+    <span>来源：待填 &middot; 数据口径待定</span>
+    <span>05 / 08</span>
+  </div>
+</div>
+</body>
+</html>

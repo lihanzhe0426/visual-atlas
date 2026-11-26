@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>负样本 01 画布尺寸用 px</title>
+<style>
+  /* 故意违反 1.1：用 1920×1080px，导出后物理尺寸会变成 20in */
+  body { width: 1920px; height: 1080px; margin: 0; }
+</style>
+</head>
+<body>
+  <p>这一页应当被 check_pptx_safe.py 判为违规。</p>
+</body>
+</html>

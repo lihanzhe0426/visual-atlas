@@ -1,0 +1,32 @@
+/* theme-academic-light — 亮色学术风
+ *
+ * 取值来源：S07 的 --bg/--ink/--dim + 既有 PPT 规范的 #1F4E79。
+ * #1F4E79 不删也不升：它在六张已成图里是事实标准，换掉要重做图；
+ * 但整页拿它当底像行政公文，所以只承担「结构色 + 结论条底色」。
+ * 用途：课程汇报、学术讲解、需要打印或投影在亮教室的场合。
+ */
+
+:root {
+  --t-surface: #ffffff;
+  --t-surface-sunken: #f3f5f7;
+  --t-surface-raised: #ffffff;        /* 亮色主题用 1px 描边代替阴影，不用阴影 */
+
+  --t-ink: #14161c;
+  --t-ink-muted: #6b7280;
+  --t-ink-faint: #9aa1ad;
+
+  --t-rule: rgba(20, 22, 28, 0.12);
+
+  --t-accent: #1f4e79;
+  --t-accent-hot: #263870;
+  --t-on-accent: #ffffff;
+
+  --t-warn: #a93226;
+  --t-ok: #1e7b4f;
+  --t-focus: #2b5cff;
+
+  --t-font-display: "Times New Roman", "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  --t-font-body: "Times New Roman", "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  --t-font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  --t-track-caps: 0.12em;
+}

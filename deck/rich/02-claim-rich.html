@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>02 主张（视觉自由版）</title>
+<link rel="stylesheet" href="../../tokens/slots.css">
+<link rel="stylesheet" data-theme href="../../tokens/theme-academic-light.css">
+<link rel="stylesheet" href="../css/deck.css">
+<style>
+  /* 这一页故意越过 PPTX 约束：径向渐变、叠色、细噪点。
+   * 只在浏览器里讲时使用，导出 PPTX 请用 slides/02-claim.html。 */
+  body.rich {
+    background:
+      radial-gradient(120% 90% at 84% 12%, rgba(255, 179, 71, 0.16), transparent 58%),
+      radial-gradient(80% 70% at 6% 92%, rgba(43, 92, 255, 0.12), transparent 60%),
+      var(--surface);
+  }
+
+  body.rich::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(20, 22, 28, 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 22, 28, 0.055) 1px, transparent 1px);
+    background-size: 24pt 24pt;
+    mask-image: radial-gradient(70% 60% at 50% 40%, #000 20%, transparent 78%);
+  }
+
+  body.rich .figure {
+    font-size: 132pt;
+  }
+</style>
+<script>
+(function () {
+  var m = new URLSearchParams(location.search).get("theme");
+  if (m) document.querySelector("link[data-theme]").href = "../../tokens/theme-" + m + ".css";
+})();
+</script>
+</head>
+<body class="slide rich">
+<div class="slide__inner">
+  <p class="slide__kicker">核心判断</p>
+
+  <h1 class="slide__title">扩张本身不是问题，扩张的渠道才是</h1>
+
+  <div class="slide__body">
+    <p class="figure">3<span class="figure__unit">条渠道，三种代价</span></p>
+    <p class="note">外汇占款被动投放、公开市场主动投放、降准释放准备金。三者都能让 M2 上升，但代价分别记在外储、银行间杠杆与货币乘数上。</p>
+  </div>
+
+  <div class="slide__foot">
+    <span>视觉自由版：渐变与网格只在浏览器生效，不进 PPTX</span>
+    <span>rich</span>
+  </div>
+</div>
+</body>
+</html>

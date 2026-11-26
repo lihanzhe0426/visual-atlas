@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>06 引文</title>
+<link rel="stylesheet" href="../../tokens/slots.css">
+<link rel="stylesheet" data-theme href="../../tokens/theme-academic-light.css">
+<link rel="stylesheet" href="../css/deck.css">
+<script>
+(function () {
+  var m = new URLSearchParams(location.search).get("theme");
+  if (m) document.querySelector("link[data-theme]").href = "../../tokens/theme-" + m + ".css";
+})();
+</script>
+</head>
+<body class="slide">
+<div class="slide__inner">
+  <p class="slide__kicker">一句老话，两种读法</p>
+
+  <h1 class="slide__title">“通货膨胀无论何时何地都是一种货币现象”</h1>
+
+  <div class="slide__body">
+    <p class="quote">Inflation is always and everywhere a monetary phenomenon, in the sense that it is and can be produced only by a more rapid increase in the quantity of money than in output.</p>
+    <p class="quote__by">Milton Friedman &middot; Inflation: Causes and Consequences &middot; 1963</p>
+    <p class="note">这句话常被读成“多发钱必然涨价”，但它只说了必要条件。它没有说多发钱一定会流向商品，还是流向资产，或者停在银行准备金里。</p>
+  </div>
+
+  <div class="slide__foot">
+    <span>来源：Friedman, M. (1963). Inflation: Causes and Consequences, p. 17</span>
+    <span>06 / 08</span>
+  </div>
+</div>
+</body>
+</html>

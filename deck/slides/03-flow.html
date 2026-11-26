@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>03 流程</title>
+<link rel="stylesheet" href="../../tokens/slots.css">
+<link rel="stylesheet" data-theme href="../../tokens/theme-academic-light.css">
+<link rel="stylesheet" href="../css/deck.css">
+<script>
+(function () {
+  var m = new URLSearchParams(location.search).get("theme");
+  if (m) document.querySelector("link[data-theme]").href = "../../tokens/theme-" + m + ".css";
+})();
+</script>
+</head>
+<body class="slide">
+<div class="slide__inner">
+  <p class="slide__kicker">传导路径</p>
+
+  <h1 class="slide__title">从央行的一笔操作，到企业账上的一笔钱，要过四道门</h1>
+
+  <div class="slide__body">
+    <div class="flow">
+      <div class="flow__step">
+        <p class="flow__no">01 基础货币</p>
+        <p class="flow__name">央行投放</p>
+        <p class="flow__desc">购买外汇、开展逆回购、投放中期借贷便利。这一步只改变准备金总量。</p>
+      </div>
+      <div class="flow__step">
+        <p class="flow__no">02 货币乘数</p>
+        <p class="flow__name">银行放贷</p>
+        <p class="flow__desc">准备金变成存款，存款再变成贷款。乘数取决于法定准备金率与银行的放贷意愿。</p>
+      </div>
+      <div class="flow__step">
+        <p class="flow__no">03 信用条件</p>
+        <p class="flow__name">谁拿得到钱</p>
+        <p class="flow__desc">同样的总量，流向国企还是民企、房地产还是制造业，结果完全不同。</p>
+      </div>
+      <div class="flow__step">
+        <p class="flow__no">04 实体反应</p>
+        <p class="flow__name">价格与产出</p>
+        <p class="flow__desc">钱进入商品市场推高物价，进入资产市场推高估值，进入闲置产能则什么也不推。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide__foot">
+    <span>来源：本组依据教材第 13 版第 10 章整理</span>
+    <span>03 / 08</span>
+  </div>
+</div>
+</body>
+</html>

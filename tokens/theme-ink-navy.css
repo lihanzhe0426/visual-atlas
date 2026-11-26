@@ -1,0 +1,32 @@
+/* theme-ink-navy — 墨青金
+ *
+ * 取值来源：S06 人工开物（--ground #1b2850 + --gold #cfae6a）。
+ * 用途：文化、展陈、叙事类内容。这套配色本身是「宣纸与泥金」的语言。
+ * 风险：金色的亮度在便宜投影仪上会塌成土黄；只适合暗环境或屏幕自读。
+ *       标题用金、正文必须用 --ink（--text #e3dacb），不要通篇金色。
+ */
+
+:root {
+  --t-surface: #1b2850;
+  --t-surface-sunken: #121b39;
+  --t-surface-raised: #263870;
+
+  --t-ink: #e3dacb;
+  --t-ink-muted: #9da6bd;
+  --t-ink-faint: #c7ccd6;
+
+  --t-rule: rgba(207, 174, 106, 0.26);
+
+  --t-accent: #cfae6a;
+  --t-accent-hot: #f0dca4;
+  --t-on-accent: #121b39;
+
+  --t-warn: #c53a2c;
+  --t-ok: #a3a98f;
+  --t-focus: #2b5cff;
+
+  --t-font-display: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  --t-font-body: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  --t-font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  --t-track-caps: 0.2em;
+}
