@@ -1,0 +1,496 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-11-26T19:30:45+08:00",
+  "generator": "scripts/build_index.py",
+  "repo": {
+    "name": "visual-atlas",
+    "license": "MIT"
+  },
+  "canonical": "AGENTS.md",
+  "counts": {
+    "total": 10,
+    "deep": 6,
+    "by_ppt": {
+      "screenshot": 7,
+      "safe": 1,
+      "html_only": 2
+    }
+  },
+  "themes": [
+    {
+      "id": "editorial-dark",
+      "file": "tokens/theme-editorial-dark.css",
+      "when": "技术、产品、趋势类内容；暗环境投影；不打印"
+    },
+    {
+      "id": "academic-light",
+      "file": "tokens/theme-academic-light.css",
+      "when": "课程汇报、学术讲解；需要打印或在亮教室投影"
+    },
+    {
+      "id": "ink-navy",
+      "file": "tokens/theme-ink-navy.css",
+      "when": "文化、展陈、叙事类内容；暗环境或屏幕自读"
+    }
+  ],
+  "entries": [
+    {
+      "id": "01-scroll-camera",
+      "title": "滚动驱动的折线镜头跟随",
+      "one_liner": "讲一条推进曲线时，静态图只给出首尾两个点；滚动到中段，注意力跟着焦点走，弯折才被看见。",
+      "kind": "effect",
+      "depth": "deep",
+      "tech": [
+        "scroll-pin",
+        "camera-follow",
+        "svg-path-draw",
+        "stagger"
+      ],
+      "medium": [
+        "svg",
+        "css",
+        "no-dependency"
+      ],
+      "use_case": [
+        "时间线推进",
+        "方法论流程讲解",
+        "长页叙事"
+      ],
+      "perf": "medium",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S01",
+      "path": "entries/01-scroll-camera/",
+      "demo": "entries/01-scroll-camera/demo/index.html"
+    },
+    {
+      "id": "02-paper-wgsl",
+      "title": "三种纸感着色器：扭曲、浮雕、透镜",
+      "one_liner": "屏幕上的图太干净，像直接贴在页面上；纸的处理能加回被翻动、被压过的质地。",
+      "kind": "effect",
+      "depth": "deep",
+      "tech": [
+        "shader-injection",
+        "post-process"
+      ],
+      "medium": [
+        "webgl2"
+      ],
+      "use_case": [
+        "封面转场",
+        "沉浸式展陈",
+        "交互演示"
+      ],
+      "perf": "medium",
+      "contexts": 1,
+      "ppt": "screenshot",
+      "integration": "needs-rewrite",
+      "source": "S02",
+      "path": "entries/02-paper-wgsl/",
+      "demo": "entries/02-paper-wgsl/demo/index.html"
+    },
+    {
+      "id": "03-hex-planet",
+      "title": "球面六边形星球：切平面骨架 + 合并几何，一次 draw call 画完",
+      "one_liner": "把星球拆成上千块地砖逐块上色，最直觉的做法是每块一个 mesh，上千次 draw call 撑不住海面动画。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "procedural-geometry",
+        "merged-geometry",
+        "shader-injection"
+      ],
+      "medium": [
+        "webgl2",
+        "no-dependency"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "交互演示"
+      ],
+      "perf": "medium",
+      "contexts": 1,
+      "ppt": "screenshot",
+      "integration": "needs-rewrite",
+      "source": "S04",
+      "path": "entries/03-hex-planet/",
+      "demo": "entries/03-hex-planet/demo/index.html"
+    },
+    {
+      "id": "04-xpbd-cloth",
+      "title": "XPBD 薄片布料：显式柔度的距离约束",
+      "one_liner": "布挂上画框，风一吹就该被拽出褶皱；用位置插值做出来的假布料只会整片平移，柔硬还调不动。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "xpbd",
+        "particle-system"
+      ],
+      "medium": [
+        "canvas2d",
+        "no-dependency"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "交互演示"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "needs-rewrite",
+      "source": "S03",
+      "path": "entries/04-xpbd-cloth/",
+      "demo": "entries/04-xpbd-cloth/demo/index.html"
+    },
+    {
+      "id": "05-hud-system",
+      "title": "工业风 HUD 设计系统：24 项 token 撑起的界面覆盖层",
+      "one_liner": "做演示覆盖层时，控件一多就散：字距、描边、字号各自为政，仪表感变成了贴纸拼盘。",
+      "kind": "component",
+      "depth": "deep",
+      "tech": [
+        "hud-overlay",
+        "compass",
+        "reticle",
+        "panel-system",
+        "type-scale",
+        "safe-area",
+        "mask-image",
+        "clip-path",
+        "degraded-fallback"
+      ],
+      "medium": [
+        "css",
+        "svg",
+        "dom"
+      ],
+      "use_case": [
+        "界面系统",
+        "交互演示",
+        "沉浸式展陈"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "safe",
+      "integration": "copy-paste",
+      "source": "S05",
+      "path": "entries/05-hud-system/",
+      "demo": "entries/05-hud-system/demo/index.html"
+    },
+    {
+      "id": "06-specimen-shell",
+      "title": "单文件纵向标本册骨架：左轨导航 + 分板画框 + 三套观察者调度",
+      "one_liner": "十件展品挤在一个长页里，滚到第三屏时前两屏的渲染还在烧电，导航也不知道当前停在哪一件。",
+      "kind": "layout",
+      "depth": "deep",
+      "tech": [
+        "intersection-observer",
+        "state-machine",
+        "degraded-fallback"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "长页叙事",
+        "目录与导航"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "html_only",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/06-specimen-shell/",
+      "demo": "entries/06-specimen-shell/demo/index.html"
+    },
+    {
+      "id": "07-deck-transition",
+      "title": "Deck 转场实验台：八种转场、两级节拍、单 pass 后期",
+      "one_liner": "翻页时每一页都直接跳出来，讲解的停顿被吞掉，听众分不清「这一页的第 2 个点」和「下一页」。",
+      "kind": "effect",
+      "depth": "deep",
+      "tech": [
+        "state-machine",
+        "clip-path",
+        "preserve-3d",
+        "mask-image",
+        "film-grain",
+        "vignette",
+        "post-process",
+        "type-scale"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "封面转场",
+        "交互演示",
+        "方法论流程讲解"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "html_only",
+      "integration": "needs-rewrite",
+      "source": "S07",
+      "path": "entries/07-deck-transition/",
+      "demo": "entries/07-deck-transition/demo/index.html"
+    },
+    {
+      "id": "09-untranslatable-museum",
+      "title": "单视口站台展陈：纸幕分栏、金粉字与卷轴图录",
+      "one_liner": "五六个展区塞进一条长页，观众滚到第三屏就忘了自己在哪；换成一屏一站、文字压在纸幕上、器物从右侧透出来，目录才有「走进一间屋」的感觉。",
+      "kind": "layout",
+      "depth": "baseline",
+      "tech": [
+        "state-machine",
+        "panel-system",
+        "writing-mode"
+      ],
+      "medium": [
+        "css",
+        "canvas2d",
+        "dom"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "目录与导航"
+      ],
+      "perf": "medium",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S08",
+      "path": "entries/09-untranslatable-museum/",
+      "demo": "entries/09-untranslatable-museum/demo/index.html"
+    },
+    {
+      "id": "10-css-cabinet",
+      "title": "纯 CSS 展柜：算盘、锥形高光、双层 3D、三空间混色、容器查询、滚动时间轴、多宝格",
+      "one_liner": "想在一页里摆七件小展品，又不想为每件写一遍脚本与事件监听，状态、动画和布局全压在 CSS 里。",
+      "kind": "component",
+      "depth": "deep",
+      "tech": [
+        "css-has",
+        "css-counter",
+        "css-property",
+        "preserve-3d",
+        "color-mix",
+        "container-query",
+        "scroll-timeline",
+        "writing-mode"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "交互演示",
+        "对照说明",
+        "沉浸式展陈"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/10-css-cabinet/",
+      "demo": "entries/10-css-cabinet/demo/index.html"
+    },
+    {
+      "id": "11-fluid-dye",
+      "title": "GPU 染料：半拉格朗日平流与 Jacobi 压力投影",
+      "one_liner": "想讲「墨在水里怎么走」，静态图只能给出结果；把速度场、压力和染料分开存，拖一下才能看见每一次注入怎样被涡旋带走。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "gpu-fluid"
+      ],
+      "medium": [
+        "webgl2"
+      ],
+      "use_case": [
+        "交互演示",
+        "沉浸式展陈"
+      ],
+      "perf": "heavy",
+      "contexts": 1,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/11-fluid-dye/",
+      "demo": "entries/11-fluid-dye/demo/index.html"
+    }
+  ],
+  "tag_index": {
+    "camera-follow": [
+      "01-scroll-camera"
+    ],
+    "clip-path": [
+      "05-hud-system",
+      "07-deck-transition"
+    ],
+    "color-mix": [
+      "10-css-cabinet"
+    ],
+    "compass": [
+      "05-hud-system"
+    ],
+    "container-query": [
+      "10-css-cabinet"
+    ],
+    "css-counter": [
+      "10-css-cabinet"
+    ],
+    "css-has": [
+      "10-css-cabinet"
+    ],
+    "css-property": [
+      "10-css-cabinet"
+    ],
+    "degraded-fallback": [
+      "05-hud-system",
+      "06-specimen-shell"
+    ],
+    "film-grain": [
+      "07-deck-transition"
+    ],
+    "gpu-fluid": [
+      "11-fluid-dye"
+    ],
+    "hud-overlay": [
+      "05-hud-system"
+    ],
+    "intersection-observer": [
+      "06-specimen-shell"
+    ],
+    "mask-image": [
+      "05-hud-system",
+      "07-deck-transition"
+    ],
+    "merged-geometry": [
+      "03-hex-planet"
+    ],
+    "panel-system": [
+      "05-hud-system",
+      "09-untranslatable-museum"
+    ],
+    "particle-system": [
+      "04-xpbd-cloth"
+    ],
+    "post-process": [
+      "02-paper-wgsl",
+      "07-deck-transition"
+    ],
+    "preserve-3d": [
+      "07-deck-transition",
+      "10-css-cabinet"
+    ],
+    "procedural-geometry": [
+      "03-hex-planet"
+    ],
+    "reticle": [
+      "05-hud-system"
+    ],
+    "safe-area": [
+      "05-hud-system"
+    ],
+    "scroll-pin": [
+      "01-scroll-camera"
+    ],
+    "scroll-timeline": [
+      "10-css-cabinet"
+    ],
+    "shader-injection": [
+      "02-paper-wgsl",
+      "03-hex-planet"
+    ],
+    "stagger": [
+      "01-scroll-camera"
+    ],
+    "state-machine": [
+      "06-specimen-shell",
+      "07-deck-transition",
+      "09-untranslatable-museum"
+    ],
+    "svg-path-draw": [
+      "01-scroll-camera"
+    ],
+    "type-scale": [
+      "05-hud-system",
+      "07-deck-transition"
+    ],
+    "vignette": [
+      "07-deck-transition"
+    ],
+    "writing-mode": [
+      "09-untranslatable-museum",
+      "10-css-cabinet"
+    ],
+    "xpbd": [
+      "04-xpbd-cloth"
+    ],
+    "交互演示": [
+      "02-paper-wgsl",
+      "03-hex-planet",
+      "04-xpbd-cloth",
+      "05-hud-system",
+      "07-deck-transition",
+      "10-css-cabinet",
+      "11-fluid-dye"
+    ],
+    "对照说明": [
+      "10-css-cabinet"
+    ],
+    "封面转场": [
+      "02-paper-wgsl",
+      "07-deck-transition"
+    ],
+    "方法论流程讲解": [
+      "01-scroll-camera",
+      "07-deck-transition"
+    ],
+    "时间线推进": [
+      "01-scroll-camera"
+    ],
+    "沉浸式展陈": [
+      "02-paper-wgsl",
+      "03-hex-planet",
+      "04-xpbd-cloth",
+      "05-hud-system",
+      "06-specimen-shell",
+      "09-untranslatable-museum",
+      "10-css-cabinet",
+      "11-fluid-dye"
+    ],
+    "界面系统": [
+      "05-hud-system"
+    ],
+    "目录与导航": [
+      "06-specimen-shell",
+      "09-untranslatable-museum"
+    ],
+    "长页叙事": [
+      "01-scroll-camera",
+      "06-specimen-shell"
+    ]
+  },
+  "pending": [
+    {
+      "slot": "S13",
+      "name": "不可译博物馆 GitHub 仓",
+      "status": "url-unknown",
+      "impact": "本地件已归档为 S08，条目 09 可先做"
+    },
+    {
+      "slot": "S14",
+      "name": "汇总网站",
+      "status": "url-unknown",
+      "impact": "不阻塞既有条目，编号 20 起留位"
+    }
+  ],
+  "problems": []
+}

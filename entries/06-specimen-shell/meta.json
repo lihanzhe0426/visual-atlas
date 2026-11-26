@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0.0",
+  "id": "06-specimen-shell",
+  "title": "单文件纵向标本册骨架：左轨导航 + 分板画框 + 三套观察者调度",
+  "one_liner": "十件展品挤在一个长页里，滚到第三屏时前两屏的渲染还在烧电，导航也不知道当前停在哪一件。",
+  "kind": "layout",
+  "depth": "deep",
+  "tags": {
+    "technique": ["intersection-observer", "state-machine", "degraded-fallback"],
+    "medium": ["css", "dom"],
+    "use_case": ["沉浸式展陈", "长页叙事", "目录与导航"],
+    "visual_style": ["editorial", "museum"]
+  },
+  "when_to_use": [
+    "一个 HTML 文件要装五到十件互相独立的视觉展品，每件都有自己的渲染循环",
+    "需要一条始终可见的纵向目录，并让当前小节在滚动中自动高亮",
+    "展品初始化成本高，希望进入视野前一屏再预热，而不是一次全建",
+    "长页在移动端要稳住版面，不能因地址栏伸缩反复重排"
+  ],
+  "when_not_to_use": [
+    "内容只有一两屏，直接顺序排即可，调度器的复杂度超过收益",
+    "需要横向翻页或幻灯片式节奏，纵向长页的导航模型不适用",
+    "每个小节都需要用户点击后才开始，观察者驱动的自动预热会提前占用资源"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 51,
+    "runtime_kb": 13,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90+ / Safari 15.4+（需要 svh、:has 与 IntersectionObserver）"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S06",
+    "author": "原文见 sources/manifest.json",
+    "note": "骨架取自 sources/originals/rengong-kaiwu.html；展品工厂全部替换为纯 CSS 占位"
+  },
+  "params": [
+    {
+      "name": "--nav",
+      "type": "number",
+      "default": 74,
+      "range": "56–96px",
+      "effect": "左轨宽度。同时进入 .plate 的左内边距计算，改窄会让竖排导航的字距显得挤"
+    },
+    {
+      "name": "--plate-min",
+      "type": "string",
+      "default": "100svh",
+      "range": "100svh / 100dvh / 720px",
+      "effect": "单板最小高度。svh 取地址栏展开时的高度，滚动中不变；dvh 会随地址栏收起而变，触发重排"
+    },
+    {
+      "name": "near.rootMargin",
+      "type": "string",
+      "default": "100% 0px",
+      "range": "0–200%",
+      "effect": "预热范围。一屏意味着下一块板在进入视口前就已初始化；调到 0 则与 vis 重合，失去提前量"
+    },
+    {
+      "name": "mid.rootMargin",
+      "type": "string",
+      "default": "-48% 0px -48% 0px",
+      "range": "-40% 至 -49%",
+      "effect": "中线带宽。上下各收 48% 后只剩 4% 的横带，板穿过这条带时切换导航高亮"
+    },
+    {
+      "name": "telemetry.window",
+      "type": "number",
+      "default": 320,
+      "range": "120–1000ms",
+      "effect": "遥测写 DOM 的采样窗口。低于 120ms 会把写操作摊到近一半的帧上，高于 1000ms 读数显得迟钝"
+    },
+    {
+      "name": "cost.ema",
+      "type": "number",
+      "default": 0.1,
+      "range": "0.02–0.3",
+      "effect": "单板耗时的指数平滑系数。越小越稳但越滞后，越大越能看出瞬时尖峰"
+    },
+    {
+      "name": "resize.debounce",
+      "type": "number",
+      "default": 150,
+      "range": "50–400ms",
+      "effect": "重排合并阈值。移动端地址栏伸缩会连续触发 resize，合并后再量 --vh 与重算版面"
+    }
+  ],
+  "pitfalls": [
+    "移动端用 100vh 会被展开的地址栏截掉一截，底部控件压到屏幕外；改用 100svh 后稳定。100dvh 虽然跟着地址栏变化，但滚动中会连续触发 resize，反而制造重排。",
+    "只在循环里判断 document.hidden 还不够，requestAnimationFrame 本身仍在排队；把遥测写 DOM、canvas 尺寸读取也放进同一个守卫，否则切到后台仍在做无效工作。",
+    "单板的 frame 没有 try/catch 时，一次抛错会中断整个 for 循环，排在后面的板全部停更，看起来像整页卡死。逐板捕获后只失去出错的那一块。",
+    "rootMargin 的百分比按根元素尺寸解析，上下各 -48% 只剩 4% 的横带；高度不足这条带的板可能永远不进中线观察者，导航会停在上一个高亮。",
+    "IntersectionObserver 首次回调会为所有目标各报一次，其中多数 isIntersecting 为 false；若在每次回调里先清空高亮，首屏可能没有任何一项处于选中态。",
+    "用 CSS 动画做占位时，滚出视口动画仍会合成；只靠观察者改类名不够，还要把 animation-play-state 一起切到 paused，或用 content-visibility 跳过离屏子树。",
+    "在 resize 回调里直接读取 scrollHeight 会与布局互相触发；先防抖，再在下一帧量取，避免 ResizeObserver 式的循环告警。",
+    "遥测只在固定窗口写 DOM 时，首帧往往早于 IntersectionObserver 回调，HUD 会先显示 0/5 并在此后 320ms 内保持旧值；把就绪与可见性变化标脏，下一帧立即重绘，读数才跟得上。"
+  ],
+  "ppt_compat": {
+    "verdict": "html_only",
+    "reasons": [
+      "导航高亮依赖滚动位置，PPTX 没有滚动容器",
+      "离屏停帧、预热与耗时读数都是运行时状态，静态页无法表达",
+      "三套观察者的协作关系只能靠现场滚动演示"
+    ],
+    "fallback": "截三屏做三页递进：整册全貌（左轨与首板）、单板特写（画框与竖排说明）、观察者状态（HUD 读数与离屏停帧对比）。滚动过程在 PPT 里不承诺。"
+  },
+  "variants": [
+    {
+      "name": "无 WebGL 纯 CSS 版",
+      "description": "展台只放渐变或静态图，去掉每帧回调和耗时统计，保留三套观察者做导航、懒加载与动画暂停。本条目 demo 即此形态。"
+    },
+    {
+      "name": "单页不分节版",
+      "description": "所有内容收进一个画框，取消 .plate 的分板与左轨，改用页内锚点或分段标题，适合五屏以内的短篇。"
+    },
+    {
+      "name": "横排阅读版",
+      "description": "leaf 改 horizontal-tb、画框改单列，导航折叠成顶部进度条，移动端优先，牺牲竖排的展陈语气。"
+    },
+    {
+      "name": "打印分页版",
+      "description": "每块板加 break-after: page，隐藏导航与 HUD，把画框高度改为 auto，导出一页一件的 PDF 讲义。"
+    }
+  ],
+  "related": ["10-css-cabinet"]
+}

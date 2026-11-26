@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>六边形星球 · 一次 draw call</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: grid;
+    grid-template-columns: 1fr 264px;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "head head" "stage side" "foot foot";
+    background: var(--surface);
+    color: var(--ink);
+    font: 14px/1.55 var(--font-body);
+    overflow: hidden;
+  }
+  header {
+    grid-area: head;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub {
+    margin: 5px 0 0;
+    font: 10px/1.4 var(--font-mono);
+    letter-spacing: var(--track-caps);
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .readout { display: flex; gap: 26px; }
+  .readout div { text-align: right; }
+  .readout dt {
+    font: 9px/1.2 var(--font-mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .readout dd {
+    margin: 3px 0 0;
+    font: 500 20px/1.1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .hint {
+    position: absolute; left: 20px; bottom: 16px;
+    font: 10px/1.5 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--ink-faint);
+    pointer-events: none;
+  }
+  .fallback {
+    position: absolute; inset: 0;
+    display: none;
+    place-content: center;
+    padding: 12%;
+    text-align: center;
+    color: var(--ink-muted);
+  }
+  .fallback.on { display: grid; }
+  aside {
+    grid-area: side;
+    border-left: 1px solid var(--rule);
+    padding: 18px 18px 24px;
+    overflow-y: auto;
+    background: var(--surface-raised);
+  }
+  .ctl { display: block; margin-bottom: 18px; }
+  .ctl > span {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 10px; margin-bottom: 6px;
+    font-size: 12px; color: var(--ink-muted);
+  }
+  .ctl b {
+    font: 500 12px/1 var(--font-mono);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 18px; margin: 0;
+    background: transparent; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--rule); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 12px; height: 12px; margin-top: -5.5px;
+    background: var(--accent); border: 0; border-radius: 0;
+  }
+  input[type="range"]::-moz-range-track { height: 1px; background: var(--rule); }
+  input[type="range"]::-moz-range-thumb {
+    width: 12px; height: 12px; border: 0; border-radius: 0; background: var(--accent);
+  }
+  button {
+    appearance: none;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font: 12px/1 var(--font-body);
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  button:hover { color: var(--ink); border-color: var(--ink-faint); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .lede {
+    margin: 0 0 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  footer {
+    grid-area: foot;
+    display: flex; justify-content: space-between; gap: var(--sp-2);
+    padding: 9px 24px;
+    border-top: 1px solid var(--rule);
+    font: 10px/1.4 var(--font-mono);
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
+  }
+  @media (max-width: 780px) {
+    body { grid-template-columns: 1fr; grid-template-areas: "head" "stage" "side" "foot"; }
+    aside { border-left: 0; border-top: 1px solid var(--rule); max-height: 44vh; }
+    .readout { gap: 16px; }
+    .readout dd { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>球面六边形星球</h1>
+    <p class="sub">icosphere / one draw call / hand-written webgl2</p>
+  </div>
+  <dl class="readout">
+    <div><dt>六边形数</dt><dd id="m-cells">0</dd></div>
+    <div><dt>draw call</dt><dd id="m-draws">1</dd></div>
+    <div><dt>顶点数</dt><dd id="m-verts">0</dd></div>
+  </dl>
+</header>
+
+<div class="stage">
+  <canvas id="gl"></canvas>
+  <div class="fallback" id="fallback">
+    <p>当前浏览器没有可用的 WebGL2 上下文，星球无法绘制。页面其余部分仍可阅读。</p>
+  </div>
+  <p class="hint">拖拽旋转　滚轮缩放</p>
+</div>
+
+<aside>
+  <p class="lede">一个以二十面体为底的中性球面网格，每个顶点长出一块六边形，挤出高度后合并进同一个缓冲。</p>
+
+  <label class="ctl">
+    <span>细分层数<b id="v-detail">10</b></span>
+    <input id="detail" type="range" min="8" max="14" step="1" value="10">
+  </label>
+  <label class="ctl">
+    <span>海洋阈值<b id="v-ocean">0.08</b></span>
+    <input id="ocean" type="range" min="-0.10" max="0.32" step="0.01" value="0.08">
+  </label>
+  <label class="ctl">
+    <span>起伏幅度<b id="v-wave">0.50</b></span>
+    <input id="wave" type="range" min="0" max="1.5" step="0.01" value="0.5">
+  </label>
+  <label class="ctl">
+    <span>配色分段高度<b id="v-band">0.11</b></span>
+    <input id="band" type="range" min="0.04" max="0.20" step="0.005" value="0.11">
+  </label>
+  <label class="ctl">
+    <span>自转速度<b id="v-spin">0.06</b></span>
+    <input id="spin" type="range" min="0" max="0.4" step="0.01" value="0.06">
+  </label>
+
+  <button id="reset" type="button">重置视角</button>
+</aside>
+
+<footer>
+  <span>视觉来源：visual-atlas/03-hex-planet</span>
+  <span>上游 S04 · wehwayne2/x-challenge-geo</span>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ───────────── 向量 ───────────── */
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+  const vlen = (a) => Math.sqrt(dot(a, a));
+  const unit = (a) => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  /* ───────────── 噪声：与 src/vendor/noise.ts 同一套写法 ───────────── */
+  const hash = (n) => Math.abs((Math.sin(n) * 43758.5453123) % 1);
+
+  function noise3(x, y, z) {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    const fx = x - ix, fy = y - iy, fz = z - iz;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const uz = fz * fz * (3 - 2 * fz);
+    const h = (a, b, c) => hash(a + b * 57 + c * 113);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(
+      l(l(h(ix, iy, iz), h(ix + 1, iy, iz), ux), l(h(ix, iy + 1, iz), h(ix + 1, iy + 1, iz), ux), uy),
+      l(l(h(ix, iy, iz + 1), h(ix + 1, iy, iz + 1), ux), l(h(ix, iy + 1, iz + 1), h(ix + 1, iy + 1, iz + 1), ux), uy),
+      uz
+    );
+  }
+
+  function fbm(x, y, z, oct) {
+    let v = 0, a = 0.35, f = 1.5;
+    for (let i = 0; i < (oct || 3); i++) {
+      v += (noise3(x * f, y * f, z * f) * 2 - 1) * a;
+      a *= 0.5;
+      f *= 2;
+    }
+    return v;
+  }
+
+  /* ───────────── 球面网格：二十面体细分 ───────────── */
+  function icosphere(rows) {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const raw = [
+      [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+      [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+      [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]
+    ].map((v) => unit(v));
+    const faces = [
+      [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+      [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+      [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
+    ];
+
+    const verts = [];
+    const index = new Map();
+    const key = (v) => ((v[0] * 1e5 + 0.5) | 0) + ',' + ((v[1] * 1e5 + 0.5) | 0) + ',' + ((v[2] * 1e5 + 0.5) | 0);
+    const put = (v) => {
+      const k = key(v);
+      let i = index.get(k);
+      if (i === undefined) { i = verts.length; verts.push(v); index.set(k, i); }
+      return i;
+    };
+
+    const tris = [];
+    for (const f of faces) {
+      const A = raw[f[0]], B = raw[f[1]], C = raw[f[2]];
+      const grid = [];
+      for (let i = 0; i <= rows; i++) {
+        grid[i] = [];
+        for (let j = 0; j <= rows - i; j++) {
+          const u = i / rows, v = j / rows;
+          const p = [
+            A[0] + (B[0] - A[0]) * u + (C[0] - A[0]) * v,
+            A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * v,
+            A[2] + (B[2] - A[2]) * u + (C[2] - A[2]) * v
+          ];
+          grid[i][j] = put(unit(p));
+        }
+      }
+      for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < rows - i; j++) {
+          tris.push([grid[i][j], grid[i + 1][j], grid[i][j + 1]]);
+          if (i + j < rows - 1) tris.push([grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]);
+        }
+      }
+    }
+    return { verts, tris };
+  }
+
+  /* ───────────── 切平面基 ───────────── */
+  function tangentFrame(c) {
+    const outward = unit(c);
+    let north = sub([0, 1, 0], mul(outward, dot([0, 1, 0], outward)));
+    if (dot(north, north) < 1e-6) north = [1, 0, 0];
+    north = unit(north);
+    const east = unit(cross(north, outward));
+    return { outward, north, east };
+  }
+
+  /* ───────────── 每个顶点一块多边形 ───────────── */
+  function buildCells(rows) {
+    const { verts, tris } = icosphere(rows);
+    const centro = tris.map((f) => unit(add(add(verts[f[0]], verts[f[1]]), verts[f[2]])));
+
+    const touching = verts.map(() => []);
+    tris.forEach((f, fi) => { f.forEach((vi) => touching[vi].push(fi)); });
+
+    const cells = [];
+    for (let vi = 0; vi < verts.length; vi++) {
+      const faces = touching[vi];
+      if (faces.length < 3) continue;
+
+      const c = verts[vi];
+      const { north, east } = tangentFrame(c);
+
+      const around = faces.map((fi) => centro[fi]);
+      const angle = (p) => {
+        const d = sub(p, c);
+        return Math.atan2(dot(d, north), dot(d, east));
+      };
+      around.sort((a, b) => angle(a) - angle(b));
+
+      const poly = around.map((p) => {
+        const d = sub(p, c);
+        return [dot(d, east), dot(d, north)];
+      });
+
+      cells.push({ c, poly, n: faces.length });
+    }
+    return cells;
+  }
+
+  /* ───────────── 挤出与合并 ───────────── */
+  const FLOATS = 7;   /* position 3 + normal 3 + type 1 */
+  const SHRINK = 0.985;
+
+  function emitter(capacityGuess) {
+    let data = new Float32Array(capacityGuess * FLOATS);
+    let n = 0;
+    const grow = () => {
+      const next = new Float32Array(data.length * 2);
+      next.set(data);
+      data = next;
+    };
+    return {
+      tri(a, b, c, type) {
+        if ((n + 3) * FLOATS > data.length) grow();
+        let nor = cross(sub(b, a), sub(c, a));
+        const l = vlen(nor);
+        if (l < 1e-12) return;
+        nor = [nor[0] / l, nor[1] / l, nor[2] / l];
+        const mid = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+        if (dot(nor, mid) < 0) {
+          const t = b; b = c; c = t;
+          nor = [-nor[0], -nor[1], -nor[2]];
+        }
+        const put = (p) => {
+          const o = n * FLOATS;
+          data[o] = p[0]; data[o + 1] = p[1]; data[o + 2] = p[2];
+          data[o + 3] = nor[0]; data[o + 4] = nor[1]; data[o + 5] = nor[2];
+          data[o + 6] = type;
+          n++;
+        };
+        put(a); put(b); put(c);
+      },
+      finish() { return { data: data.subarray(0, n * FLOATS), count: n }; }
+    };
+  }
+
+  function emitHex(emit, c, poly, rBase, rTop, type) {
+    const { north, east } = tangentFrame(c);
+    const k = poly.length;
+    const base = new Array(k);
+    const top = new Array(k);
+    for (let i = 0; i < k; i++) {
+      const off = add(mul(east, poly[i][0] * SHRINK), mul(north, poly[i][1] * SHRINK));
+      base[i] = add(mul(c, rBase), off);
+      top[i] = add(mul(c, rTop), off);
+    }
+    const apex = mul(c, rTop);
+    for (let i = 0; i < k; i++) emit.tri(apex, top[i], top[(i + 1) % k], type);
+    for (let i = 0; i < k; i++) {
+      const j = (i + 1) % k;
+      emit.tri(base[i], base[j], top[j], type);
+      emit.tri(base[i], top[j], top[i], type);
+    }
+  }
+
+  const SEA_BASE = 0.988, SEA_TOP = 0.994;
+  const LAND_BASE = 0.9988, LAND_RIM = 1.0;
+
+  function buildPlanet(rows, oceanT, onStats) {
+    const cells = buildCells(rows);
+    const emit = emitter(cells.length * 420);
+
+    for (const cell of cells) {
+      const c = cell.c;
+      emitHex(emit, c, cell.poly, SEA_BASE, SEA_TOP, 0);
+
+      const n = fbm(c[0] * 2.1, c[1] * 2.1, c[2] * 2.1, 3);
+      if (n > oceanT) {
+        const h = fbm(c[0] * 5, c[1] * 5, c[2] * 5, 4);
+        const t = Math.min(1, Math.max(0, (h + 1) * 0.5));
+        const altitude = 0.002 + t * 0.128;
+        emitHex(emit, c, cell.poly, LAND_BASE, LAND_RIM + altitude, 1);
+      }
+    }
+
+    const out = emit.finish();
+    onStats(cells.length, out.count);
+    return out;
+  }
+
+  /* ───────────── 矩阵 ───────────── */
+  function perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function lookAt(eye, target, up) {
+    const z = unit(sub(eye, target));
+    const x = unit(cross(up, z));
+    const y = cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+    ]);
+  }
+
+  /* ───────────── 着色器 ───────────── */
+  const VS = `#version 300 es
+precision highp float;
+in vec3 aPos;
+in vec3 aNor;
+in float aType;
+uniform mat4 uProj;
+uniform mat4 uView;
+uniform float uTime;
+uniform float uWave;
+out vec3 vPos;
+out vec3 vNor;
+out float vTop;
+out float vType;
+void main () {
+  vec3 p = aPos;
+  if (aType < 0.5) {
+    float w = sin(p.x * 23.0 + uTime * 1.15) * cos(p.z * 21.0 + uTime * 0.85)
+            + 0.55 * sin(p.y * 19.0 - uTime * 0.65);
+    p += normalize(aPos) * w * uWave * 0.018;
+  }
+  vPos = p;
+  vNor = aNor;
+  vTop = step(0.7, dot(normalize(aNor), normalize(p)));
+  vType = aType;
+  gl_Position = uProj * uView * vec4(p, 1.0);
+}`;
+
+  const FS = `#version 300 es
+precision highp float;
+in vec3 vPos;
+in vec3 vNor;
+in float vTop;
+in float vType;
+uniform vec3 uEye;
+uniform float uBand;
+out vec4 frag;
+void main () {
+  vec3 N = normalize(vNor);
+  vec3 V = normalize(uEye - vPos);
+  vec3 L = normalize(vec3(0.52, 0.68, 0.51));
+  float lam = max(dot(N, L), 0.0);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  vec3 col;
+
+  if (vType < 0.5) {
+    col = mix(vec3(0.043, 0.106, 0.243), vec3(0.129, 0.451, 0.486), rim);
+    col *= 0.55 + 0.70 * lam;
+  } else {
+    float alt = clamp((length(vPos) - 1.0) / max(uBand, 0.004), 0.0, 1.0);
+    float s = alt * 3.0;
+    vec3 c0 = vec3(0.596, 0.463, 0.235);
+    vec3 c1 = vec3(0.180, 0.463, 0.259);
+    vec3 c2 = vec3(0.278, 0.271, 0.259);
+    vec3 c3 = vec3(0.945, 0.945, 0.925);
+    vec3 up = s < 1.0 ? mix(c0, c1, s)
+            : s < 2.0 ? mix(c1, c2, s - 1.0)
+            : mix(c2, c3, s - 2.0);
+    col = mix(c0 * 0.5, up, vTop);
+    col *= 0.45 + 0.80 * lam;
+  }
+  frag = vec4(col, 1.0);
+}`;
+
+  /* ───────────── 上下文 ───────────── */
+  const canvas = document.getElementById('gl');
+  const fallback = document.getElementById('fallback');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+
+  const state = {
+    detail: 10,
+    ocean: 0.08,
+    wave: 0.50,
+    band: 0.11,
+    spin: 0.06,
+    yaw: 0.55,
+    pitch: -0.32,
+    dist: 2.95,
+    cells: 0,
+    verts: 0,
+    draws: 0
+  };
+
+  const ui = {
+    cells: document.getElementById('m-cells'),
+    draws: document.getElementById('m-draws'),
+    verts: document.getElementById('m-verts')
+  };
+
+  function paintStats() {
+    ui.cells.textContent = state.cells.toLocaleString('en-US');
+    ui.draws.textContent = String(state.draws);
+    ui.verts.textContent = state.verts.toLocaleString('en-US');
+  }
+
+  if (!gl) {
+    fallback.classList.add('on');
+    canvas.style.display = 'none';
+    paintStats();
+    return;
+  }
+
+  /* ───────────── 编译 ───────────── */
+  function shader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(s) || 'shader');
+    }
+    return s;
+  }
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(prog) || 'link');
+  }
+  gl.useProgram(prog);
+
+  const attr = {
+    pos: gl.getAttribLocation(prog, 'aPos'),
+    nor: gl.getAttribLocation(prog, 'aNor'),
+    type: gl.getAttribLocation(prog, 'aType')
+  };
+  const uni = {
+    proj: gl.getUniformLocation(prog, 'uProj'),
+    view: gl.getUniformLocation(prog, 'uView'),
+    eye: gl.getUniformLocation(prog, 'uEye'),
+    time: gl.getUniformLocation(prog, 'uTime'),
+    wave: gl.getUniformLocation(prog, 'uWave'),
+    band: gl.getUniformLocation(prog, 'uBand')
+  };
+
+  const vao = gl.createVertexArray();
+  const vbo = gl.createBuffer();
+  let vertexCount = 0;
+  let rebuildTimer = 0;
+
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  const stride = FLOATS * 4;
+  gl.enableVertexAttribArray(attr.pos);
+  gl.vertexAttribPointer(attr.pos, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(attr.nor);
+  gl.vertexAttribPointer(attr.nor, 3, gl.FLOAT, false, stride, 12);
+  gl.enableVertexAttribArray(attr.type);
+  gl.vertexAttribPointer(attr.type, 1, gl.FLOAT, false, stride, 24);
+  gl.bindVertexArray(null);
+
+  function rebuild() {
+    const t0 = performance.now();
+    const geo = buildPlanet(state.detail, state.ocean, (cells, verts) => {
+      state.cells = cells;
+      state.verts = verts;
+      vertexCount = verts;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.data, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    state.build = Math.round(performance.now() - t0);
+    paintStats();
+  }
+
+  /* ───────────── 交互 ───────────── */
+  let dragging = false, lastX = 0, lastY = 0;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('dragging');
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    state.yaw += (e.clientX - lastX) * 0.0055;
+    state.pitch = Math.max(-1.35, Math.min(1.35, state.pitch + (e.clientY - lastY) * 0.0055));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+
+  const release = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    canvas.classList.remove('dragging');
+    if (e && e.pointerId !== undefined && canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    state.dist = Math.max(1.85, Math.min(5.2, state.dist + e.deltaY * 0.0016));
+  }, { passive: false });
+
+  const bind = (id, key, fmt, rebuilds) => {
+    const el = document.getElementById(id);
+    const out = document.getElementById('v-' + id);
+    el.addEventListener('input', () => {
+      state[key] = parseFloat(el.value);
+      out.textContent = fmt(state[key]);
+      if (rebuilds) scheduleRebuild();
+    });
+  };
+
+  const fmt2 = (v) => v.toFixed(2);
+
+  function scheduleRebuild() {
+    clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(rebuild, 90);
+  }
+
+  bind('detail', 'detail', (v) => String(v), true);
+  bind('ocean', 'ocean', fmt2, true);
+  bind('wave', 'wave', fmt2, false);
+  bind('band', 'band', (v) => v.toFixed(3), false);
+  bind('spin', 'spin', fmt2, false);
+
+  document.getElementById('reset').addEventListener('click', () => {
+    state.yaw = 0.55;
+    state.pitch = -0.32;
+    state.dist = 2.95;
+  });
+
+  /* ───────────── 尺寸与绘制 ───────────── */
+  let vw = 1, vh = 1;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (w === vw && h === vh) return;
+    vw = w; vh = h;
+    canvas.width = w;
+    canvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.clearColor(0.043, 0.051, 0.059, 1);
+
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last = performance.now();
+  let clock = 0;
+  let statsAt = 0;
+  let painted = false;
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    clock += still ? 0 : dt;
+    if (!dragging && !still) state.yaw += state.spin * dt;
+
+    resize();
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const py = Math.cos(state.pitch), sy = Math.sin(state.pitch);
+    const eye = [
+      1.02 * state.dist * py * Math.sin(state.yaw),
+      1.02 * state.dist * sy,
+      1.02 * state.dist * py * Math.cos(state.yaw)
+    ];
+
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(uni.proj, false, perspective(45 * Math.PI / 180, vw / vh, 0.1, 40));
+    gl.uniformMatrix4fv(uni.view, false, lookAt(eye, [0, 0, 0], [0, 1, 0]));
+    gl.uniform3fv(uni.eye, eye);
+    gl.uniform1f(uni.time, clock);
+    gl.uniform1f(uni.wave, still ? 0 : state.wave);
+    gl.uniform1f(uni.band, state.band);
+
+    gl.bindVertexArray(vao);
+    state.draws = 0;
+    state.draws++;
+    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    gl.bindVertexArray(null);
+
+    if (!painted || clock - statsAt > 0.35) { painted = true; statsAt = clock; paintStats(); }
+    requestAnimationFrame(frame);
+  }
+
+  rebuild();
+  requestAnimationFrame(frame);
+
+  /* 上下文丢失时给出提示，不静默留黑屏 */
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    fallback.classList.add('on');
+  });
+})();
+</script>
+</body>
+</html>

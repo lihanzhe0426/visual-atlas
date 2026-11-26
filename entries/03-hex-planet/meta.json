@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.0.0",
+  "id": "03-hex-planet",
+  "title": "球面六边形星球：切平面骨架 + 合并几何，一次 draw call 画完",
+  "one_liner": "把星球拆成上千块地砖逐块上色，最直觉的做法是每块一个 mesh，上千次 draw call 撑不住海面动画。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "procedural-geometry",
+      "merged-geometry",
+      "shader-injection"
+    ],
+    "medium": [
+      "webgl2",
+      "no-dependency"
+    ],
+    "use_case": [
+      "沉浸式展陈",
+      "交互演示"
+    ],
+    "visual_style": [
+      "diagrammatic",
+      "editorial"
+    ]
+  },
+  "when_to_use": [
+    "需要一颗可以转、可以放大的球体，表面由离散多边形拼成，而不是贴一张纹理",
+    "格子数量在上千级，逐个 mesh 的 draw call 会成为主要开销",
+    "表面高度与配色都由同一份噪声决定，想要统一的色阶而不是逐格手调",
+    "镜头会贴近地表，需要看到每块地砖的侧壁与厚度"
+  ],
+  "when_not_to_use": [
+    "只需要一张静态星球图，直接用现成贴图的球体便宜得多",
+    "格子要在运行时频繁增删或单独拾取，合并后的缓冲反而要重建才能改拓扑",
+    "设备只有 WebGL1 或软件渲染，上万个三角形的顶点着色器位移会掉到个位数帧率",
+    "需要精确的地理坐标或地图投影，二十面体细分没有等距的经纬对应"
+  ],
+  "runtime": {
+    "integration": "needs-rewrite",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 261,
+    "runtime_kb": 23,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "webgl2",
+    "webgl_contexts": 1,
+    "device_floor": "支持 WebGL2 的桌面与移动设备（Chrome 90 / Safari 15）；detail 取 10 时约 7.7 万顶点"
+  },
+  "source": {
+    "origin": "remote",
+    "ref": "S04",
+    "author": "wehwayne2",
+    "note": "https://github.com/wehwayne2/x-challenge-geo，2026-11-26 取 raw 文件；仓库名带 geo，实际是 Blender Geometry Nodes 启发的几何项目，与地理数据无关。本条目为手写 WebGL2 重写"
+  },
+  "params": [
+    {
+      "name": "detail",
+      "type": "number",
+      "default": 10,
+      "range": "8-14",
+      "effect": "二十面体每面的细分行数。顶点数是 10·d²+2：d=10 得 1002 个格子，d=14 得 1962 个。改动会重建整个顶点缓冲，不重建看不见的效果"
+    },
+    {
+      "name": "ocean",
+      "type": "number",
+      "default": 0.08,
+      "range": "-0.10-0.32",
+      "effect": "海陆判据阈值，取 fbm(center×2.1) 与该值比较。调低陆地连成片，调高整颗球退化成水面，只剩零星岛屿"
+    },
+    {
+      "name": "wave",
+      "type": "number",
+      "default": 0.5,
+      "range": "0-1.5",
+      "effect": "顶点着色器里海面的正弦位移幅度，乘在 0.018 的世界单位上。0 时海面完全静止，只靠自转提供运动感"
+    },
+    {
+      "name": "band",
+      "type": "number",
+      "default": 0.11,
+      "range": "0.04-0.20",
+      "effect": "配色分段的高度跨度。alt = (length(position) - 1) / band，再切成沙、草、岩、雪四段。调小则雪线压低，山尖大面积发白"
+    },
+    {
+      "name": "spin",
+      "type": "number",
+      "default": 0.06,
+      "range": "0-0.40",
+      "effect": "未拖拽时的方位角速度，单位弧度每秒。拖拽期间暂停累加，松手后从当前角度继续"
+    }
+  ],
+  "pitfalls": [
+    "格子数按 (detail+1)² 量级增长：d=10 是 1002 个，d=14 是 1962 个，几何从 7.7 万顶点涨到 15 万。看上去只是滑杆挪了四格，实际是重建一整个缓冲。若改成递归细分，每一级是上一级的 4 倍，增长更陡。",
+    "合并几何是构建期的一次同步写入：detail 取 14 时约 15 万顶点、100 万个 float，落在滑杆的 input 事件里会明显掉帧。本 demo 用 90ms 防抖把连续拖动合并成一两次重建。",
+    "three.js 里用 onBeforeCompile 注入时，替换点是 #include <begin_vertex> 与 #include <color_fragment> 这类内部 chunk 名。升级 three 后名字一变，replace 找不到目标会静默返回原串：着色器照样编译通过，海面却不再起伏、配色退回默认白，没有任何报错。",
+    "球面上不可能只用正六边形铺满。欧拉公式 V-E+F=2 决定了必然存在 12 个五边形缺陷，位置就在二十面体的 12 个顶点上。按六边形假设写的邻接表、UV 或邻居采样会在这 12 处错位，表现为极点附近出现一条裂缝或色块。",
+    "顶面与侧壁共用顶点时，法线会被平均，step(dot(normal, position), 0.7) 在交界处落在 0.6 到 0.8 之间，颜色随视角忽明忽暗。把三角形展开成独立顶点、法线取面法线才稳定，代价是顶点数翻倍。",
+    "海面六边形对每个格子都生成，包括陆地下方那一片，约占三成顶点。换来的是海面网格永远封闭、翻转视角时不会漏底；要省这份开销就得按海陆分别建网格，多一次 draw call。",
+    "海面压在 0.988 到 0.994、陆地底面在 0.9988，两者半径拉开才不打架。若共用一个半径，侧壁与顶盖会在同一深度上闪烁。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "海面起伏与自转都依赖实时 uTime，静态帧只能保留一个瞬间",
+      "拖拽改变机位，导出的图只有一个角度",
+      "顶点着色器里的位移无法用 PPTX 的形状属性复现"
+    ],
+    "fallback": "截自转三帧：起始机位、转过约 90 度、转到背面，每帧配一句当前读数（格子数、draw call、顶点数）"
+  },
+  "variants": [
+    {
+      "name": "静态图版",
+      "note": "冻结 uTime、取消 rAF，只渲一帧。用于导出截图，也避免录屏时自转带来的抖动"
+    },
+    {
+      "name": "低细分移动端版",
+      "note": "detail 取 8，顶点数降到约 5 万；关掉抗锯齿，滚轮缩放换成双指捏合"
+    },
+    {
+      "name": "云层版",
+      "note": "上游做法：每个 hex 一个 mesh，按 fbm 采样逐帧切 visible。draw call 从 1 变成格子数，只在截图时值得"
+    }
+  ],
+  "related": []
+}

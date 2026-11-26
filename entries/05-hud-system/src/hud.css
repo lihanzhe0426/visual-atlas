@@ -1,0 +1,428 @@
+/* hud.css — 工业风 HUD 的可复用层
+ *
+ * 来源：sources/originals/jimao-aaa-v1.html <style> L8-347（S05）。
+ * 改动：色值换成 tokens/ 的语义槽位；修掉原件的字体栈顺序问题；
+ *       去掉 3D、触屏摇杆、游戏玩法相关选择器。取用行号见 ../PROVENANCE.md。
+ *
+ * 用法：先引 tokens/slots.css 与任一 theme-*.css，再引本文件。
+ * 结构约定：.hud-layer 内绝对定位，控件本身不接收指针事件。
+ */
+
+:root {
+  /* 四个可调参数 */
+  --hud-track: 0.26em;       /* 全大写小字的字距；唯一的语气手段 */
+  --hud-plate-alpha: 0.82;   /* 半透明底板的浓度 */
+  --hud-locin-steps: 28;     /* 逐字标题的步数；越小越像机械打字 */
+  --hud-arc-size: min(64vh, 800px); /* 受击弧的直径 */
+
+  --hud-sat: env(safe-area-inset-top, 0px);
+  --hud-sab: env(safe-area-inset-bottom, 0px);
+  --hud-sal: env(safe-area-inset-left, 0px);
+  --hud-sar: env(safe-area-inset-right, 0px);
+  --hud-gl: max(16px, var(--hud-sal));
+  --hud-gr: max(16px, var(--hud-sar));
+
+  /* 字体栈：等宽字必须排在中文黑体之前，否则 ui-monospace 永远轮不到 */
+  --hud-f-display: var(--font-display);
+  --hud-f-label: var(--font-body);
+  --hud-f-mono: var(--font-mono);
+
+  --hud-shadow: 0 0 2px color-mix(in srgb, var(--surface) 78%, transparent),
+                0 1px 5px color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+  text-shadow: var(--hud-shadow);
+}
+
+/* 全大写小标签 */
+.hud-k {
+  font: 600 10px/1 var(--hud-f-label);
+  letter-spacing: var(--hud-track);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* ---- 罗盘带 ---- */
+.hud-compass {
+  position: absolute;
+  top: calc(18px + var(--hud-sat));
+  left: var(--hud-gl);
+  width: min(420px, calc(100vw - 2 * var(--hud-gl)));
+  height: 62px;
+}
+.hud-tape-wrap {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 28px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 16%, var(--ink) 84%, transparent);
+  mask-image: linear-gradient(90deg, transparent, var(--ink) 16%, var(--ink) 84%, transparent);
+}
+.hud-tape { position: absolute; left: 50%; top: 0; width: 2160px; height: 100%; will-change: transform; }
+.hud-tape i {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--ink);
+}
+.hud-tape i.mn { height: 3px; opacity: 0.4; }
+.hud-tape i.md { height: 6px; opacity: 0.72; }
+.hud-tape i.mj { height: 10px; width: 2px; margin-left: -1px; }
+.hud-tape b { position: absolute; top: 0; transform: translateX(-50%); font-weight: 400; white-space: nowrap; }
+.hud-tape b.card { font: 700 15px/1 var(--hud-f-display); letter-spacing: 0.04em; }
+.hud-tape b.num { font: 400 9px/1.7 var(--hud-f-mono); color: var(--ink-muted); }
+.hud-needle {
+  position: absolute;
+  left: 50%; top: 14px;
+  width: 2px; height: 16px;
+  margin-left: -1px;
+  background: var(--accent);
+}
+
+/* ---- 目标追踪 ---- */
+.hud-obj {
+  position: absolute;
+  top: calc(24px + var(--hud-sat));
+  left: var(--hud-gl);
+  max-width: min(300px, 42vw);
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+}
+.hud-obj-title {
+  margin: 7px 0 8px;
+  font: 600 20px/1.2 var(--hud-f-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hud-pips { display: flex; align-items: center; gap: 5px; }
+.hud-pips i { width: 9px; height: 9px; border: 1.5px solid var(--ink); }
+.hud-pips i.on { background: var(--accent); border-color: var(--accent); }
+
+@keyframes hud-objflash { 0% { border-left-color: var(--ink); } 100% { border-left-color: var(--accent); } }
+.hud-obj.is-flash { animation: hud-objflash 0.9s ease-out; }
+
+/* ---- 警报条 ---- */
+.hud-warn {
+  position: absolute;
+  left: 50%; top: calc(96px + var(--hud-sat));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 8px 0 7px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  font: 700 clamp(16px, 2vw, 26px)/1 var(--hud-f-display);
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+@keyframes hud-warn {
+  0% { opacity: 0; letter-spacing: 0.5em; }
+  8% { opacity: 1; letter-spacing: 0.24em; }
+  14% { opacity: 0.35; }
+  20%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.hud-warn.is-on { animation: hud-warn 3.4s linear both; }
+
+/* ---- 准星 ---- */
+.hud-cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.hud-cross i { position: absolute; background: var(--ink); }
+.hud-cross .t, .hud-cross .b { width: 2px; height: 9px; transform: translate3d(-50%, 0, 0); }
+.hud-cross .t { top: -16px; }
+.hud-cross .b { top: 7px; }
+.hud-cross .l, .hud-cross .r { width: 9px; height: 2px; transform: translate3d(0, -50%, 0); }
+.hud-cross .l { left: -16px; }
+.hud-cross .r { left: 7px; }
+.hud-cross .dot { width: 2px; height: 2px; margin: -1px 0 0 -1px; opacity: 0.85; }
+
+/* ---- 命中标记 ---- */
+.hud-hit { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); }
+.hud-hit i { position: absolute; width: 2px; height: 11px; background: var(--ink); }
+.hud-hit i:nth-child(1) { left: 3px; top: 0; transform: rotate(-45deg); }
+.hud-hit i:nth-child(2) { right: 3px; top: 0; transform: rotate(45deg); }
+.hud-hit i:nth-child(3) { left: 3px; bottom: 0; transform: rotate(45deg); }
+.hud-hit i:nth-child(4) { right: 3px; bottom: 0; transform: rotate(-45deg); }
+
+/* ---- 受击方向弧 ---- */
+.hud-arc {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: var(--hud-arc-size);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+  will-change: transform, opacity;
+}
+.hud-arc svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hud-arc path { fill: none; stroke: var(--warn); stroke-width: 4; opacity: 0.9; }
+.hud-arc path.tip { stroke-width: 2.5; }
+@keyframes hud-arc-hit {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
+  18% { opacity: 1; }
+  100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+}
+.hud-arc.is-hit { animation: hud-arc-hit 0.72s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* ---- 交互提示 ---- */
+.hud-prompt {
+  position: absolute;
+  left: 50%; top: 61%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+.hud-prompt svg { width: 44px; height: 44px; flex: none; }
+.hud-prompt circle { fill: none; stroke-width: 3; }
+.hud-prompt .bg { stroke: var(--ink-faint); fill: color-mix(in srgb, var(--surface) 55%, transparent); }
+.hud-prompt .fg { stroke: var(--accent); stroke-dasharray: 96 150; transform: rotate(-90deg); transform-origin: 24px 24px; }
+.hud-key { position: absolute; left: 0; top: 0; width: 44px; text-align: center; font: 700 18px/44px var(--hud-f-display); }
+.hud-plabel {
+  padding: 8px 10px 7px;
+  font: 600 14px/1 var(--hud-f-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-left: 2px solid var(--accent);
+}
+
+/* ---- 血量 ---- */
+.hud-health { position: absolute; left: var(--hud-gl); bottom: calc(26px + var(--hud-sab)); }
+.hud-hp-row { display: flex; align-items: flex-end; gap: 10px; margin-top: 6px; }
+.hud-hp-n { min-width: 1.6em; font: 700 34px/0.82 var(--hud-f-display); font-variant-numeric: tabular-nums; }
+.hud-hp-bar { display: flex; gap: 3px; padding-bottom: 2px; }
+.hud-hp-bar i { width: 15px; height: 5px; background: var(--ink); }
+.hud-hp-bar i.off { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-faint); }
+.hud-health.is-crit .hud-hp-n { color: var(--warn); }
+.hud-health.is-crit .hud-hp-bar i:not(.off) { background: var(--warn); }
+
+/* ---- 弹药 ---- */
+.hud-ammo { position: absolute; right: var(--hud-gr); bottom: calc(26px + var(--hud-sab)); text-align: right; }
+.hud-cue { font: 600 11px/15px var(--hud-f-label); letter-spacing: var(--hud-track); text-transform: uppercase; color: var(--accent); }
+@keyframes hud-blink { 0% { opacity: 1; } 100% { opacity: 0.35; } }
+.hud-cue.is-urgent { color: var(--warn); animation: hud-blink 0.7s steps(2, jump-none) infinite; }
+.hud-ammo-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+.hud-ammo-n { font: 700 76px/0.8 var(--hud-f-display); font-variant-numeric: tabular-nums; }
+.hud-ammo-r { padding-bottom: 3px; font: 500 14px/1 var(--hud-f-mono); }
+.hud-ammo-r::before { content: "/ "; color: var(--ink-muted); }
+
+/* ---- 世界标记 ---- */
+.hud-wm { position: absolute; width: 0; height: 0; color: var(--accent); }
+.hud-wm i {
+  position: absolute;
+  left: -5px; top: -5px;
+  width: 10px; height: 10px;
+  border: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+}
+.hud-wm b { position: absolute; left: -30px; top: -25px; width: 60px; text-align: center; font: 700 11px/1 var(--hud-f-display); }
+.hud-wm span { position: absolute; left: -30px; top: 12px; width: 60px; text-align: center; font: 400 9px/1 var(--hud-f-mono); color: var(--ink-muted); }
+
+/* ---- 逐字标题 ---- */
+.hud-loc { position: absolute; left: var(--hud-gl); bottom: calc(176px + var(--hud-sab)); padding-left: 16px; }
+.hud-loc > i { position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; background: var(--accent); }
+.hud-loc b {
+  display: block;
+  font: 700 clamp(44px, 4.4vw, 96px)/1.05 var(--hud-f-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  clip-path: none;
+}
+@keyframes hud-locin {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 -2% 0 0); }
+}
+.hud-loc.is-revealing b { animation: hud-locin 1.1s steps(var(--hud-locin-steps), end) both; }
+
+/* ---- 设置面板与控件 ---- */
+.hud-panel {
+  position: absolute;
+  top: calc(140px + var(--hud-sat));
+  right: var(--hud-gr);
+  width: min(340px, 100vw);
+  max-height: calc(100% - 300px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) calc(var(--hud-plate-alpha) * 100%), transparent);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+}
+.hud-panel-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px 0 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.hud-tabs { display: flex; gap: 20px; }
+.hud-tab {
+  padding: 12px 0 10px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: 600 12px/1 var(--hud-f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.hud-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.hud-panel-b { overflow-y: auto; padding: 4px 18px 18px; }
+.hud-row {
+  display: grid;
+  gap: 10px;
+  padding: 13px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.hud-row label {
+  font: 600 11px/1 var(--hud-f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.hud-seg { display: flex; }
+.hud-seg button {
+  flex: 1 1 0;
+  min-height: 36px;
+  margin-left: -1px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 600 11px/1 var(--hud-f-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.hud-seg button:first-child { margin-left: 0; }
+.hud-seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.hud-slider { display: flex; align-items: center; gap: 12px; }
+.hud-slider input { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); }
+.hud-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 11px/1 var(--hud-f-mono);
+  cursor: pointer;
+}
+.hud-toggle i { position: relative; width: 42px; height: 20px; border: 1px solid var(--ink-faint); }
+.hud-toggle i::after {
+  content: "";
+  position: absolute;
+  left: 3px; top: 3px;
+  width: 16px; height: 12px;
+  background: var(--ink-muted);
+  transition: transform 0.12s, background 0.12s;
+}
+.hud-toggle[aria-pressed="true"] i { border-color: var(--accent); }
+.hud-toggle[aria-pressed="true"] i::after { transform: translateX(19px); background: var(--accent); }
+.hud-btn {
+  min-height: 36px;
+  padding: 2px 14px 0;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: 600 11px/1 var(--hud-f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.hud-btn:hover { border-color: var(--ink); }
+.hud-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* ---- 菜单屏：标题屏 + 暂停卡 ---- */
+.hud-menu { position: absolute; inset: 0; overflow: hidden; }
+.hud-menu[hidden] { display: none; }
+.hud-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--surface) 88%, transparent) 0%, color-mix(in srgb, var(--surface) 52%, transparent) 38%, transparent 72%),
+    linear-gradient(0deg, color-mix(in srgb, var(--surface) 72%, transparent) 0%, transparent 46%);
+}
+.hud-title-screen {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  height: 100%;
+  padding: 44px max(var(--hud-gr), 5vw) 48px max(var(--hud-gl), 5vw);
+}
+.hud-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font: 600 11px/1.2 var(--hud-f-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.hud-tag { padding: 4px 7px 3px; background: var(--accent); color: var(--on-accent); font: 900 13px/1 var(--hud-f-display); }
+.hud-word {
+  margin: 16px 0 14px;
+  font: 900 clamp(44px, 7.4vw, 108px)/1.04 var(--hud-f-display);
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.hud-premise {
+  position: relative;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  max-width: 32em;
+  font: 500 15px/1.5 var(--hud-f-label);
+  color: var(--ink);
+}
+.hud-premise::before { content: ""; position: absolute; left: 0; top: -2px; width: 64px; height: 3px; background: var(--accent); }
+.hud-card {
+  width: min(320px, 34vw);
+  flex: none;
+  align-self: center;
+  padding: 20px 20px 18px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+}
+.hud-card h3 { margin: 8px 0 10px; font: 900 38px/0.95 var(--hud-f-display); letter-spacing: 0.06em; }
+.hud-stats { margin: 0; }
+.hud-stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0 7px;
+  border-top: 1px solid var(--rule);
+}
+.hud-stats > div:last-child { border-bottom: 1px solid var(--rule); }
+.hud-stats dt { font: 500 11px/1 var(--hud-f-label); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-muted); }
+.hud-stats dd { margin: 0; font: 500 13px/1 var(--hud-f-mono); }
+
+/* ---- 动效降级 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .hud-obj, .hud-warn, .hud-cross, .hud-hit, .hud-arc, .hud-cue, .hud-loc b {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .hud-warn.is-on { animation: none; opacity: 1; }
+  .hud-cue.is-urgent { animation: none; }
+  .hud-loc b { clip-path: none; }
+}

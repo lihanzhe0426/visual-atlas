@@ -1,0 +1,165 @@
+{
+  "schema_version": "1.0.0",
+  "id": "05-hud-system",
+  "title": "工业风 HUD 设计系统：24 项 token 撑起的界面覆盖层",
+  "one_liner": "做演示覆盖层时，控件一多就散：字距、描边、字号各自为政，仪表感变成了贴纸拼盘。",
+  "kind": "component",
+  "depth": "deep",
+  "tags": {
+    "technique": [
+      "hud-overlay",
+      "compass",
+      "reticle",
+      "panel-system",
+      "type-scale",
+      "safe-area",
+      "mask-image",
+      "clip-path",
+      "degraded-fallback"
+    ],
+    "medium": [
+      "css",
+      "svg",
+      "dom"
+    ],
+    "use_case": [
+      "界面系统",
+      "交互演示",
+      "沉浸式展陈"
+    ],
+    "visual_style": [
+      "industrial",
+      "dark",
+      "hard-edge"
+    ]
+  },
+  "when_to_use": [
+    "需要一块覆盖在内容之上的状态层：坐标、目标、读数、告警，一眼能分区",
+    "演示页要表现「系统正在运行」，但不想引入 3D 或游戏引擎",
+    "深色投影环境下，需要高对比、远距离可读的小字标签",
+    "做数据看板，希望用字距与 1px 线建立层级，而不是靠卡片阴影"
+  ],
+  "when_not_to_use": [
+    "正文型内容：全套大写字距会把阅读速度压下来，长段落不适合",
+    "亮色打印或学术论文版式：大面积深底会变成墨块",
+    "移动端单手操作：面板与底部读数会与拇指区重叠，需要先重排",
+    "需要无障碍高对比模式：半透明底板与低透明度刻度会削弱可读性"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": [
+      "系统中文黑体：PingFang SC / Microsoft YaHei / Noto Sans CJK SC",
+      "系统等宽：ui-monospace / Cascadia Mono / Consolas"
+    ]
+  },
+  "size": {
+    "entry_kb": 67,
+    "runtime_kb": 18,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90 及以上；mask-image 与 color-mix 在旧版 Safari 需前缀或回退"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S05",
+    "author": "待确认",
+    "note": "几猫国产3A大作 V1。取 <style> L8-347 的 UI 段与 #ui 的类名约定，不含 3D、输入与玩法"
+  },
+  "params": [
+    {
+      "name": "全大写字距 --track-caps",
+      "type": "number",
+      "default": 0.26,
+      "range": "0.08–0.40em",
+      "effect": "小字标签的语气来源。0.08em 接近常规 UI，0.26em 是仪表盘，超过 0.32em 单词会被拆散"
+    },
+    {
+      "name": "标题 clamp 下限 --title-min",
+      "type": "number",
+      "default": 44,
+      "range": "28–64px",
+      "effect": "窄屏时标题的最小字号。低于 28px，逐字裁切动画会看不清边界"
+    },
+    {
+      "name": "标题 clamp 上限 --title-max",
+      "type": "number",
+      "default": 96,
+      "range": "64–208px",
+      "effect": "宽屏时标题封顶。原件用 148px，超过 120px 时中文标题会挤掉右侧信息"
+    },
+    {
+      "name": "安全区四边 --sat / --sab / --sal / --sar",
+      "type": "number",
+      "default": 0,
+      "range": "env(safe-area-inset-top)",
+      "effect": "四边各自取 env(safe-area-inset-*)。顶部把罗盘与目标卡推离状态栏，底部托住血量与弹药；桌面为 0，calc 里必须保留 0px 默认值。"
+    },
+    {
+      "name": "面板不透明度 --panel-alpha",
+      "type": "number",
+      "default": 0.82,
+      "range": "0.42–0.97",
+      "effect": "设置面板的底色浓度。低于 0.5 时背后的网格会穿透，读数开始难认"
+    },
+    {
+      "name": "逐字步数 --locin-steps",
+      "type": "number",
+      "default": 28,
+      "range": "8–48",
+      "effect": "steps() 的步数。28 接近机械打字；8 是明显的块状跳字；48 几乎连续"
+    },
+    {
+      "name": "排版断点 @media",
+      "type": "number",
+      "default": 900,
+      "range": "620–1200px",
+      "effect": "CSS 媒体查询的断点数值，直接改 demo 里 @media (max-width: 900px) 的数字。低于此宽度，面板从右侧浮层改为底部浮层，罗盘收窄。"
+    },
+    {
+      "name": "侧沟宽度 --gl / --gr",
+      "type": "number",
+      "default": 24,
+      "range": "12–64px",
+      "effect": "HUD 与屏幕边缘的距离，取 max(固定值, 安全区)。小于 16px 时受击弧会贴边"
+    }
+  ],
+  "pitfalls": [
+    "原件 L18 的 --f-mono 把中文黑体排在 ui-monospace 之前，等宽字体永远轮不到，数字宽度会跳。修法是把 ui-monospace 放到栈首。",
+    "mask-image 必须同时写 -webkit-mask-image；且遮罩会把子元素的 text-shadow 一并裁掉，刻度带两端的文字会突然断掉，需要给文字单独留安全区。",
+    "900 字重在 Windows 的中文字体里通常不存在，浏览器回落到 700，字重语气丢失。不要只靠字重，必须同时用字号与 0.26em 字距补回重量。",
+    "locin 的 fill-mode 是 both，动画停在 inset(0 -2% 0 0)。不复位为 none 的话，标题后面的内容会被一直裁掉；要在 animationend 里显式复位。",
+    "calc(12px + var(--sat)) 在桌面端 env() 为 0，看起来正常；一旦漏写 0px 默认值，整条 calc 失效，罗盘会贴到屏幕顶端。",
+    "@media (prefers-reduced-motion) 里把 duration 压到 0.01ms 后，clip-path 动画会瞬间结束，必须在同一处把 clip-path 设回 none，否则静态页面仍是裁切状态。"
+  ],
+  "ppt_compat": {
+    "verdict": "safe",
+    "reasons": [
+      "主体是纯色底、1px 描边与硬直角，没有渐变、阴影依赖或混合模式，静态版式可直接在 PPTX 里用形状与文本框重建",
+      "字号层级是离散的 clamp 结果，投影时可按 16:9 画布折算成 pt，不会随窗口变形",
+      "罗盘刻度带、逐字标题、警报字距、低弹药闪烁这四组动效进不了 PPTX；它们只承担气氛，删掉不影响信息",
+      "半透明底板在 PPTX 里要用实色填充替代，否则叠加到浅色背景上会发灰"
+    ]
+  },
+  "variants": [
+    {
+      "name": "亮色学术风",
+      "description": "换 tokens/theme-academic-light.css，面板改为白底 1px 描边，适合打印与亮教室；需要把 text-shadow 全部去掉"
+    },
+    {
+      "name": "纯数据看板",
+      "description": "去掉准星、命中标记、受击弧与罗盘，只留目标追踪、血量、弹药与设置面板，作为监控看板的右侧状态栏"
+    },
+    {
+      "name": "投影放大版",
+      "description": "断点抬到 1200px，字距降到 0.18em，弹药与血量数字放大 1.4 倍，牺牲密度换远距离可读"
+    }
+  ],
+  "related": [
+    "07-deck-transition"
+  ]
+}

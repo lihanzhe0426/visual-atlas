@@ -1,0 +1,159 @@
+{
+  "schema_version": "1.0.0",
+  "id": "07-deck-transition",
+  "title": "Deck 转场实验台：八种转场、两级节拍、单 pass 后期",
+  "one_liner": "翻页时每一页都直接跳出来，讲解的停顿被吞掉，听众分不清「这一页的第 2 个点」和「下一页」。",
+  "kind": "effect",
+  "depth": "deep",
+  "tags": {
+    "technique": [
+      "state-machine",
+      "clip-path",
+      "preserve-3d",
+      "mask-image",
+      "film-grain",
+      "vignette",
+      "post-process",
+      "type-scale"
+    ],
+    "medium": [
+      "css",
+      "dom"
+    ],
+    "use_case": [
+      "封面转场",
+      "交互演示",
+      "方法论流程讲解"
+    ],
+    "visual_style": [
+      "editorial",
+      "dark",
+      "hard-edge"
+    ]
+  },
+  "when_to_use": [
+    "一页里要分几步讲，需要「先走节拍、再换页」的推进节奏",
+    "演示需要一组有区分度的转场，但不想引入 three.js 或视频素材",
+    "要给静态页面加一层统一的后期质感：颗粒、暗角、轻度对比",
+    "做转场方案对比，需要把八种候选放在同一舞台上逐个试"
+  ],
+  "when_not_to_use": [
+    "正式 PPTX 交付：转场与节拍都依赖浏览器状态机，导出后只剩静态页",
+    "需要逐帧还原原件：本条目是行为等价重写，不保证每一帧的位移与原件一致",
+    "低性能设备或录屏场景：八种转场里 fold 与 slam 会同时触发合成与滤镜，帧率会掉",
+    "需要音频：原件每种转场配程序化音效，本条目不含音频"
+  ],
+  "runtime": {
+    "integration": "needs-rewrite",
+    "external_deps": [],
+    "fonts": [
+      "系统中文黑体：PingFang SC / Microsoft YaHei / Noto Sans CJK SC",
+      "系统等宽：ui-monospace / Cascadia Mono / Consolas"
+    ]
+  },
+  "size": {
+    "entry_kb": 57,
+    "runtime_kb": 8,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "compositor",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90 及以上；clip-path 与 mask-size 动画需要合成层，低端设备建议关掉 fold / slam"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S07",
+    "author": "待确认",
+    "note": "The Last Boring Slide。只做行为观察与等价重写：取演讲者 UI L12-26、骨架 L28-29、后期 uniform L4329、转场名与节拍计数；未取用 L4341 的混淆代码"
+  },
+  "params": [
+    {
+      "name": "转场时长 --tr-dur",
+      "type": "number",
+      "default": 900,
+      "range": "400–1600ms",
+      "effect": "单次转场长度。低于 500ms 时 tear 与 flaps 的中间帧看不清，高于 1200ms 会拖慢讲解"
+    },
+    {
+      "name": "八种缓动 --tr-ease-*",
+      "type": "string",
+      "default": "见 src/transitions.css",
+      "range": "任意 cubic-bezier 或 steps",
+      "effect": "每种转场独立。flaps 必须是 steps(6,end)，换成连续缓动就不再是翻板而是普通擦除"
+    },
+    {
+      "name": "每场景节拍数 beats",
+      "type": "number",
+      "default": 3,
+      "range": "1–5",
+      "effect": "决定「前进」在同一页里停几次。超过 5 拍，听众会忘记这一页的主结论"
+    },
+    {
+      "name": "每拍时长 --beat-dur",
+      "type": "number",
+      "default": 4200,
+      "range": "1500–9000ms",
+      "effect": "节拍进度条的周期。它只是提示，不自动翻页；真正的推进仍由人按键"
+    },
+    {
+      "name": "颗粒强度 uGrain",
+      "type": "number",
+      "default": 0.16,
+      "range": "0–0.60",
+      "effect": "噪点层不透明度。超过 0.3 时小字边缘开始脏，投影上会像信号不良"
+    },
+    {
+      "name": "暗角强度 uVig",
+      "type": "number",
+      "default": 0.38,
+      "range": "0–0.90",
+      "effect": "四角压暗程度。0.6 以上会把角落的页脚与页码吃掉"
+    },
+    {
+      "name": "总览缩略图列宽 --thumb-min",
+      "type": "number",
+      "default": 260,
+      "range": "160–420px",
+      "effect": "auto-fill 网格的最小列宽。260px 在 1440 屏上是 4 列，160px 是 6 列"
+    },
+    {
+      "name": "舞台比例",
+      "type": "string",
+      "default": "16 / 9",
+      "range": "16/9 或 4/3",
+      "effect": "改比例后，fold 的灭点与 daybreak 的圆心都要跟着调，否则转场方向会歪"
+    }
+  ],
+  "pitfalls": [
+    "原件 L4341 里的 <style>...</style> 是 window.open 副屏备注窗口的模板字符串，不是页面样式。直接用 grep 找选择器会把这段当成页面 CSS 误读。",
+    "clip-path 的 inset() 百分比在 Safari 上按引用框解释，和 Chrome 的视觉结果会差几个像素；tear 这种多顶点 polygon 还可能因为顶点数不一致直接不插值。两侧关键帧必须点对点等长。",
+    "颗粒层必须 pointer-events:none。它铺满整个舞台，一旦接收指针事件，下面的转场按钮、场景卡与总览全部点不到，表现为「页面卡死」。",
+    "节拍索引与场景索引如果合成一个计数器，后退键会从「第 2 场景第 1 拍」直接跳回第 1 场景最后一拍，中间的拍全部消失。两级状态必须分开存。",
+    "转场播放期间不锁 busy，连续按前进会让 incoming 层被重复赋值，animationend 提前触发，页面停在半透明的中间态。",
+    "fold 依赖父级 perspective。只给子元素 rotateY 而不给舞台 perspective，3D 折叠会退化成水平缩放。",
+    "mask-size 动画在 Safari 需要 -webkit-mask-* 全套前缀；只写 mask-size 会出现「第一帧全黑」。"
+  ],
+  "ppt_compat": {
+    "verdict": "html_only",
+    "fallback": "截三帧做三页：转场前、转场中、转场后各一帧，用同一版式排成三页；节拍模型用三页表现同一场景的三个状态，页脚标「第 N 场景 · 节拍 k/3」。后期参数不导出，颗粒与暗角在 PPTX 里用一层半透明黑色矩形近似。"
+  },
+  "variants": [
+    {
+      "name": "极简双转场",
+      "description": "只留 fade 与 line 两种，删掉 preserve-3d、锯齿 polygon 与 mask 动画。适合低端投影设备与录屏"
+    },
+    {
+      "name": "无后期版",
+      "description": "去掉颗粒层与暗角层，只保留 filter: contrast() saturate()。适合需要投影亮度最大化的教室"
+    },
+    {
+      "name": "无音效版",
+      "description": "本条目本身不含音频；若从原件移植，删掉每种转场后的 h(...) 音效调用即可，视觉与节拍不受影响"
+    }
+  ],
+  "related": [
+    "05-hud-system"
+  ]
+}

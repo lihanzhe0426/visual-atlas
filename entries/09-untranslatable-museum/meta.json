@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0.0",
+  "id": "09-untranslatable-museum",
+  "title": "单视口站台展陈：纸幕分栏、金粉字与卷轴图录",
+  "one_liner": "五六个展区塞进一条长页，观众滚到第三屏就忘了自己在哪；换成一屏一站、文字压在纸幕上、器物从右侧透出来，目录才有「走进一间屋」的感觉。",
+  "kind": "layout",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "state-machine",
+      "panel-system",
+      "writing-mode"
+    ],
+    "medium": [
+      "css",
+      "canvas2d",
+      "dom"
+    ],
+    "use_case": [
+      "沉浸式展陈",
+      "目录与导航"
+    ],
+    "visual_style": [
+      "museum",
+      "editorial"
+    ]
+  },
+  "when_to_use": [
+    "四到六个展区共用一套视觉语言，但每区的主物不同，希望换区时只换展签与器物，不换页面骨架",
+    "讲者要按顺序走完整个展，观众不滚动，由讲者点击站名推进",
+    "目录本身就是展品：卷轴、拓片、标本卡这类容器需要被看见，而不是缩成缩略图",
+    "需要一块始终在场的文字区，让标题、释文和操作入口不随画面漂移"
+  ],
+  "when_not_to_use": [
+    "内容是一条连续论证，读者需要前后对照，强制换站会切断阅读",
+    "展区超过八个，底部站名会挤成一行小字，此时应改用两层目录",
+    "页面必须能被搜索引擎完整索引正文，单视口的条件渲染会隐藏大部分文字",
+    "移动端竖屏且展品是横向宽幅，纸幕分栏会把画面压得过窄"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 53,
+    "runtime_kb": 41,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90+ / Safari 15.4+（需要 100svh、color-mix、Canvas2D 与 passing 的 pointer 事件）"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S08",
+    "author": "徐子淇、李翰哲、段晓坤",
+    "note": "原件是不可译博物馆的 Nuxt 单文件产物；应用代码在 L16 的内联模块里，条目按渲染后的 DOM 与选择器解剖，字节偏移见 PROVENANCE"
+  },
+  "params": [
+    {
+      "name": "--veil",
+      "type": "string",
+      "default": "44%",
+      "range": "30%-60%",
+      "effect": "纸幕右缘的位置。越大左侧纸面越宽，展签越稳，右侧器物露出越少；小于 32% 时标题会压到月门线上"
+    },
+    {
+      "name": "--glyph",
+      "type": "number",
+      "default": 118,
+      "range": "88-160",
+      "effect": "站台字画布的边长。改大后单字更醒目，但同一屏里展签会整体下移；标题站不用这个值"
+    },
+    {
+      "name": "--leaf",
+      "type": "number",
+      "default": 560,
+      "range": "420-680",
+      "effect": "立轴详情宽度。低于 420px 时三步工艺的编号列会与正文挤在一起"
+    },
+    {
+      "name": "particles",
+      "type": "number",
+      "default": 4200,
+      "range": "1200-6000",
+      "effect": "金粉粒子总数。七字标题需要四千左右才不露底；单字只需一千多，代码按采样到的墨迹面积自动只启用一部分"
+    },
+    {
+      "name": "spring",
+      "type": "number",
+      "default": 0.095,
+      "range": "0.04-0.18",
+      "effect": "粒子回位刚度。过高会抖，过低换站时金粉要飘很久才定形"
+    },
+    {
+      "name": "--swap",
+      "type": "number",
+      "default": 620,
+      "range": "240-900",
+      "effect": "换站时展签的入场时长。超过 900ms 时导航已经切完，文字还在上升"
+    }
+  ],
+  "pitfalls": [
+    "改 canvas.width 会清空上下文；把粒子位置存在画布上，换站或窗口一缩金粉字就消失。位置必须留在 JS 数组里，resize 后按新旧尺寸等比换算再重新采样。",
+    "采样之前没等 document.fonts.ready：宋体没就绪时 measureText 用的是回退字体，粒子会拼出一个轮廓不对的字。字体加载完成后必须再 setText 一次。",
+    "单字沿用标题的四千多个粒子会把「火」填成一块实心金块。启用数量要按采样到的墨迹面积缩放，本 demo 取 active = min(粒子数, 采样点数)。",
+    "纸幕是盖在舞台上的渐变层，必须 pointer-events:none；否则图录卷轴和它身后的热区都点不到，页面看起来像死了。",
+    "竖排展签里把 chips 和按钮留在 writing-mode: vertical-rl 的容器内，按钮会竖着排并压住正文；动作区必须留在竖排块之外。",
+    "详情卷轴若让整个面板 overflow:auto，上下木轴会跟着内容滚走；把木轴放在滚动容器外，用 flex 的固定项夹住中间正文。",
+    "离屏采样 canvas 不声明 willReadFrequently 时，getImageData 会触发 GPU 回读，低端机上换站会明显卡一下。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "站台切换是点击态，不是滚动时间轴，单帧能讲清一个展区",
+      "金粉字是逐帧粒子，导出静态帧会丢失聚散过程",
+      "立轴详情依赖右侧滑入的层叠关系，PPTX 只能保留最终位置"
+    ],
+    "fallback": "截四帧做四页递进：序厅金粉标题、火作展签与钟、图录卷轴墙、单件立轴详情。站台切换与拖动环视在 PPT 里不承诺。"
+  },
+  "variants": [
+    {
+      "name": "横向站台版",
+      "description": "五个展区改成横向滑轨，站名移到底部进度条；失去「同一间屋」的纵深，但窄屏更省高度。"
+    },
+    {
+      "name": "无图录版",
+      "description": "只保留展签与单件立轴，删掉卷轴墙与筛选；适合六件以内的短展。"
+    },
+    {
+      "name": "纯 CSS 金粉字版",
+      "description": "用 background-clip:text 与噪点遮罩替代粒子画布，去掉每帧计算；金色不再流动，但可在低端设备上稳帧。"
+    },
+    {
+      "name": "打印图录版",
+      "description": "每张卷轴卡 break-after:page，隐藏站名与纸幕，导出一页一件的 PDF 讲义。"
+    }
+  ],
+  "related": [
+    "06-specimen-shell",
+    "10-css-cabinet"
+  ]
+}

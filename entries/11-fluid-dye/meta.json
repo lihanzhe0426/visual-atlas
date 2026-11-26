@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0.0",
+  "id": "11-fluid-dye",
+  "title": "GPU 染料：半拉格朗日平流与 Jacobi 压力投影",
+  "one_liner": "想讲「墨在水里怎么走」，静态图只能给出结果；把速度场、压力和染料分开存，拖一下才能看见每一次注入怎样被涡旋带走。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": ["gpu-fluid"],
+    "medium": ["webgl2"],
+    "use_case": ["交互演示", "沉浸式展陈"],
+    "visual_style": ["ink", "generative"]
+  },
+  "when_to_use": [
+    "要现场解释「速度场 / 压力 / 染料」三件事的关系，而不是只展示一张烟雾图",
+    "封面或过场需要一块持续演化的有机背景，且可以接受一块独立 WebGL 画布",
+    "桌面端演示，观众会拖拽；显卡支持浮点渲染目标，或愿意接受 8 位回退",
+    "需要把流体做成可调参数的展台，而不是一次性渲染的视频"
+  ],
+  "when_not_to_use": [
+    "页面已经有多个 WebGL 场景，再加一块会逼近浏览器上限（移动端通常只有 4 到 8 个）",
+    "必须在低端集显或软件渲染上稳 60fps；Jacobi 与 MacCormack 的每帧 pass 数不便宜",
+    "需要染料纹理长期保持锐利细节；本实现的染料分辨率只有模拟网格的两倍，细丝会先糊",
+    "内容本身是静态版式，流体只会抢走注意力"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 61,
+    "runtime_kb": 38,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "heavy",
+    "gpu": "high",
+    "webgl_contexts": 1,
+    "device_floor": "支持 WebGL2 的桌面显卡；有 EXT_color_buffer_float 时走 RGBA16F，缺失时回退 RGBA8（涡量关闭、注入速度减半、压力投影变弱）"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S06",
+    "author": "原文见 sources/manifest.json",
+    "note": "取自 sources/originals/rengong-kaiwu.html 的「甲 流」L1311–1625；原实现是四通道颜料 + 金属高光的 WebGL2 稳定流体"
+  },
+  "params": [
+    {
+      "name": "sim",
+      "type": "number",
+      "default": 256,
+      "range": "128 / 256 / 512",
+      "effect": "模拟网格的短边，染料是它的两倍。512 时细丝最清楚，但每帧 pass 数翻四倍，软件渲染会掉到个位数帧率"
+    },
+    {
+      "name": "iters",
+      "type": "number",
+      "default": 24,
+      "range": "4–40",
+      "effect": "Jacobi 压力迭代次数。低于 8 时压力场没收敛，速度的散度留在场里，染料被压成大片羽状条纹而不是细涡带"
+    },
+    {
+      "name": "dyeDiss",
+      "type": "number",
+      "default": 0.008,
+      "range": "0–0.06",
+      "effect": "染料耗散率。0 时颜色几乎不褪，久了会糊成一片；0.03 以上几秒就淡到看不见"
+    },
+    {
+      "name": "velDiss",
+      "type": "number",
+      "default": 0.35,
+      "range": "0–3",
+      "effect": "速度耗散率。越大涡旋越快停，太小则能量累积，整场染料被甩出边界"
+    },
+    {
+      "name": "radius",
+      "type": "number",
+      "default": 0.0016,
+      "range": "0.0006–0.004",
+      "effect": "注入的高斯半径，按 UV² 计；同时作用于拖动、初始注入与自动补墨"
+    },
+    {
+      "name": "curl",
+      "type": "number",
+      "default": 8,
+      "range": "0–24",
+      "effect": "涡量补偿强度。0 时染料很快摊平，20 以上会出现细碎的湍流丝；8 位回退下此项强制关闭"
+    }
+  ],
+  "pitfalls": [
+    "没有 EXT_color_buffer_float 时 RGBA16F 的帧缓冲不完整，所有 pass 画到黑；必须先建一个 4×4 的探针目标，失败就整体换 RGBA8，而不是等主循环去猜。",
+    "8 位回退里速度、压力、散度、涡量都是编码值，零点在 0.5；沿用浮点路径的 clearColor(0,0,0,0) 会把零解码成 -VMAX，第一帧染料就被甩出屏幕。清编码场必须清成 0.5。",
+    "注入函数在第一次 step() 之前调用时，顶点数组对象还没绑定；splat 会静默画进空缓冲，种子染料为空。要把 bindVertexArray(quad) 放进 draw()，而不是只放在 step() 开头。",
+    "Jacobi 次数不足（例如 4 次）：压力残留在速度场里，染料不再形成细涡带，而是被压成大片羽状或条纹；这是最容易被误判成「噪声」的故障。",
+    "32 位浮点纹理的 LINEAR 过滤需要 OES_texture_float_linear；扩展缺失时纹理不完整，采样全黑。用 16F（WebGL2 可过滤）或退到 NEAREST。",
+    "半拉格朗日回溯到边界外时若用 REPEAT，染料会从对侧边缘被吸回来，画面出现跨屏接缝；必须 CLAMP_TO_EDGE，并把回溯坐标 clamp 到 [0,1]。",
+    "切后台再回来，dt 可能是几秒；直接乘进速度平流会把整场染料撕碎。把 dt 夹在 1/30 内，并在 document.hidden 时跳帧。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "画面由每一帧的速度场决定，PPTX 没有可复现的流体状态",
+      "拖拽注入是实时交互，静态帧只能保留一个瞬间",
+      "染料颜色与密度来自浮点纹理，形状属性无法表达"
+    ],
+    "fallback": "截三帧不同扩散阶段"
+  },
+  "variants": [
+    {
+      "name": "固定喷口版",
+      "description": "去掉指针，按时间表在固定位置注入染料与涡旋；适合展馆循环播放，观感稳定但少了参与感。"
+    },
+    {
+      "name": "单通道灰墨版",
+      "description": "染料只用一个通道，显示时映射到纸白到墨黑；显存与带宽减半，适合当文字背景。"
+    },
+    {
+      "name": "512 网格版",
+      "description": "把 sim 调到 512、染料 1024；细丝更持久，需要桌面独显，建议同时把 Jacobi 降到 16。"
+    },
+    {
+      "name": "8 位回退版",
+      "description": "URL 加 ?q=8 强制 RGBA8；涡量关闭、注入速度减半、压力投影变弱，画面更块更早摊开，但不会黑屏。"
+    }
+  ],
+  "related": ["06-specimen-shell"]
+}

@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.0.0",
+  "id": "02-paper-wgsl",
+  "title": "三种纸感着色器：扭曲、浮雕、透镜",
+  "one_liner": "屏幕上的图太干净，像直接贴在页面上；纸的处理能加回被翻动、被压过的质地。",
+  "kind": "effect",
+  "depth": "deep",
+  "tags": {
+    "technique": [
+      "shader-injection",
+      "post-process"
+    ],
+    "medium": [
+      "webgl2"
+    ],
+    "use_case": [
+      "封面转场",
+      "沉浸式展陈",
+      "交互演示"
+    ],
+    "visual_style": [
+      "material-study",
+      "editorial"
+    ]
+  },
+  "when_to_use": [
+    "需要把一页印刷物或档案图做得像实体纸张，而不是屏幕截图",
+    "封面或章节页只有一张静态图，纸纹能补足近看的细节",
+    "愿意为一次全屏 pass 付 GPU 成本，换取材质感"
+  ],
+  "when_not_to_use": [
+    "正文需要长期阅读，强浮雕会降低字的边缘清晰度",
+    "目标环境没有 WebGL2，静态纸纹用 CSS 叠加更稳",
+    "同页已经有多个 WebGL 上下文，再加一个会逼近浏览器上限"
+  ],
+  "runtime": {
+    "integration": "needs-rewrite",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 476,
+    "runtime_kb": 34,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "medium",
+    "webgl_contexts": 1,
+    "device_floor": "支持 WebGL2 的桌面浏览器；移动端需要 highp 片元精度或回退 mediump"
+  },
+  "source": {
+    "origin": "remote",
+    "ref": "S02",
+    "author": "twotwentytwo studio",
+    "note": "github.com/twotwentytwo-studio/codrops-paper；上游 WGSL 移植自 Paper Shaders 0.0.80（Apache-2.0），2026-11-26 取到"
+  },
+  "params": [
+    {
+      "name": "warpFreq",
+      "type": "number",
+      "default": 3.4,
+      "range": "1-10",
+      "effect": "噪声频率。越高纸面褶皱越碎，超过 8 时低频的纸张弯折感消失"
+    },
+    {
+      "name": "warpAmp",
+      "type": "number",
+      "default": 0.06,
+      "range": "0.01-0.20",
+      "effect": "UV 扰动幅度。0.15 以上细线会被扯断，印刷内容失去可读性"
+    },
+    {
+      "name": "lightAngle",
+      "type": "number",
+      "default": 135,
+      "range": "0-360",
+      "effect": "浮雕方向光的角度，单位度。逆光角度会让纸纹凹处变暗，顺光则几乎看不见"
+    },
+    {
+      "name": "reliefDepth",
+      "type": "number",
+      "default": 0.3,
+      "range": "0-1.2",
+      "effect": "浮雕深度。超过 0.8 后纸面像迷彩，纤维细节被大块明暗吞掉"
+    },
+    {
+      "name": "lensRadius",
+      "type": "number",
+      "default": 0.34,
+      "range": "0.15-0.7",
+      "effect": "透镜半径，按画面短边归一。太小只剩一个点，太大整页都在畸变"
+    },
+    {
+      "name": "lensStrength",
+      "type": "number",
+      "default": 0.9,
+      "range": "0-1.8",
+      "effect": "透镜放大强度与边缘色散量。超过 1.4 时边缘采样会被拉成条纹"
+    },
+    {
+      "name": "paperScale",
+      "type": "number",
+      "default": 1.0,
+      "range": "0.5-2.5",
+      "effect": "纸纤维与颗粒的频率倍率。大于 2 时颗粒细到屏幕上不可见，只剩噪点"
+    }
+  ],
+  "pitfalls": [
+    "WebGL2 在旧 Safari 与受限环境不可用，必须先检测 getContext('webgl2')，否则画布保持透明，看起来像空白页",
+    "片元着色器的高精度不是所有移动 GPU 都支持。要用 GL_FRAGMENT_PRECISION_HIGH 判断后退到 mediump，否则整段编译失败",
+    "点积哈希（sin 或 fract 版本）在 mediump 下低位不足，纸纹会出现规则的带状重复。叠两层不同频率的噪声可以掩盖，或改用高精度整数哈希",
+    "透镜畸变的采样坐标超出 [0,1] 会返回黑边。所有采样点都要 clamp，边缘用纸底色兜底而不是 clearColor",
+    "画布只按 CSS 尺寸渲染、不乘 devicePixelRatio 时，Retina 上纸纹会糊成一片；DPR 封顶 2 即可，再高只增加填充率",
+    "headless Chrome 加 --disable-gpu 时 WebGL2 走 SwiftShader，本条目实测能出图；若截到全黑，改用 --use-gl=angle --use-angle=swiftshader"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "效果由片元着色器实时计算，导出后只剩一张位图",
+      "三种模式与滑杆组合是交互状态，PPTX 只能固定其中一帧",
+      "浮雕依赖方向光角度，换一页就要重新截图"
+    ],
+    "fallback": "截三种纸感的静态图各一张"
+  },
+  "variants": [
+    {
+      "name": "纯纸纹",
+      "note": "把 warpAmp 设为 0，只保留纤维、颗粒与浮雕。适合正文底或表格底，不干扰内容"
+    },
+    {
+      "name": "静态截图版",
+      "note": "冻结 uTime、停掉 rAF，只渲染一帧。用于导出 PNG 或降低空闲功耗"
+    },
+    {
+      "name": "透镜叠浮雕",
+      "note": "先做透镜畸变，再把结果送进浮雕 pass。放大区域也有纸纹，适合强调局部"
+    }
+  ],
+  "related": []
+}

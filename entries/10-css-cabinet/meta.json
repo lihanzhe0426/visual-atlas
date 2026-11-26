@@ -1,0 +1,166 @@
+{
+  "schema_version": "1.0.0",
+  "id": "10-css-cabinet",
+  "title": "纯 CSS 展柜：算盘、锥形高光、双层 3D、三空间混色、容器查询、滚动时间轴、多宝格",
+  "one_liner": "想在一页里摆七件小展品，又不想为每件写一遍脚本与事件监听，状态、动画和布局全压在 CSS 里。",
+  "kind": "component",
+  "depth": "deep",
+  "tags": {
+    "technique": [
+      "css-has",
+      "css-counter",
+      "css-property",
+      "preserve-3d",
+      "color-mix",
+      "container-query",
+      "scroll-timeline",
+      "writing-mode"
+    ],
+    "medium": ["css", "dom"],
+    "use_case": ["交互演示", "对照说明", "沉浸式展陈"],
+    "visual_style": ["specimen", "editorial"]
+  },
+  "when_to_use": [
+    "需要一组可点、可滚、可拖的小型展品，但页面不能引入脚本或框架",
+    "要向非前端解释 :has()、@property、容器查询、滚动时间轴各自解决什么",
+    "展陈页的配色已经由 tokens 定死，组件只消费槽位，不携带自己的色板",
+    "低交互密度的资料页，希望把状态存进表单控件而不是 JS 变量"
+  ],
+  "when_not_to_use": [
+    "需要把状态同步到 URL、后端或跨组件共享，纯 CSS 状态没有可读出口",
+    "目标浏览器包含 Safari 15.4 以下或 Firefox 的旧版本，:has() 与 scroll-timeline 会整组失效",
+    "组件需要键盘之外的复杂手势（拖拽排序、双指缩放），表单状态承担不了",
+    "页面已经有成熟组件库，重复实现会分裂视觉语言"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 73,
+    "runtime_kb": 28,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 115+ / Safari 16+；Firefox 无 scroll-timeline，走 @supports 静态退化"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S06",
+    "author": "原文见 sources/manifest.json",
+    "note": "七组技法取自 sources/originals/rengong-kaiwu.html 第 276–516 行的「壬 式」展柜；文案与配色全部替换"
+  },
+  "params": [
+    {
+      "name": "carousel.outer.radius",
+      "type": "number",
+      "default": 66,
+      "range": "48–96px",
+      "effect": "外层 12 片圆柱的 translateZ 半径。半径越大，片与片之间的缝越明显；小于片宽的一半会互相穿插"
+    },
+    {
+      "name": "carousel.inner.radius",
+      "type": "number",
+      "default": 36,
+      "range": "24–56px",
+      "effect": "内层 8 片圆柱的半径。与外层保持 1.6–1.9 倍差时，两层在旋转中不会互相遮挡"
+    },
+    {
+      "name": "card.breakpoint",
+      "type": "number",
+      "default": 230,
+      "range": "180–300px",
+      "effect": "容器查询断点。容器 inline-size 小于该值时卡片从横排切成 vertical-rl 竖排"
+    },
+    {
+      "name": "parallax.far",
+      "type": "number",
+      "default": 1000,
+      "range": "400–1600px",
+      "effect": "手卷远层的总位移。超过滚动范围时远层会提前跑出画面，留下空白"
+    },
+    {
+      "name": "parallax.mid",
+      "type": "number",
+      "default": 380,
+      "range": "120–700px",
+      "effect": "手卷近层的总位移。与远层的比值决定视差强度，1:2.6 接近原件"
+    },
+    {
+      "name": "abacus.rods",
+      "type": "number",
+      "default": 3,
+      "range": "2–5",
+      "effect": "算盘杆数。每根杆的位值按 10 倍递减，杆数增加时 counter-increment 的权重表要同步扩展"
+    },
+    {
+      "name": "abacus.step",
+      "type": "number",
+      "default": 1,
+      "range": "1–4",
+      "effect": "每根杆下珠的步长。4 颗下珠对应 1–4，上珠对应 5；改步长要同时改珠子的位移选择器"
+    },
+    {
+      "name": "disc.duration",
+      "type": "number",
+      "default": 7,
+      "range": "3–14s",
+      "effect": "@property 角度动画的周期。低于 3s 会显得焦躁，高于 14s 几乎看不出在转"
+    },
+    {
+      "name": "shelf.cell-threshold",
+      "type": "number",
+      "default": 250,
+      "range": "160–320px",
+      "effect": "单元格容器查询的第一档高度。低于该值时编号从 30px 缩到 22px，小字说明隐藏"
+    },
+    {
+      "name": "mix.position",
+      "type": "number",
+      "default": 50,
+      "range": "0–100%",
+      "effect": "三空间混色的取样位置。50% 最容易看出 sRGB 与 OKLab 的明度差，0 与 100 三个空间结果相同"
+    }
+  ],
+  "pitfalls": [
+    "@property 没注册时，--turn 按字符串处理，conic-gradient 的 from 角度无法插值，动画会从 0 直接跳到 360；注册成 <angle> 并给 initial-value 后才连续。",
+    "counter(total, simp-chinese-informal) 在部分引擎里回退成阿拉伯数字；中文读数只能当增强，数字与中文两行都输出，避免某一端读不到值。",
+    "scroll-timeline 在 Firefox 尚未实现，animation-timeline 会被忽略，带 fill: both 的动画直接落到终态。需要用 @supports (animation-timeline: scroll()) 包住动效，并给不支持的一端写静态位置。",
+    "容器查询要求父级声明 container-type 或 container 简写；写在卡片自身上查的是卡片内部，不是卡片宽度。container-type: size 还要求盒子有确定高度，否则高度按 0 处理，max-height 查询永远命中。",
+    "把 1900px 宽的手卷轨道放进 place-items:center 的网格，网格列按 max-content 撑到 1900px，滚动容器的 clientWidth 等于 scrollWidth，滚动时间轴进度恒为 0；给网格列 minmax(0,1fr)、子项 max-width:100% 后才出现滚动范围。",
+    "在 vertical-rl 里给多段文字设 flex-direction: row，段落会沿垂直方向堆叠并互相压住；要得到从右到左的竖列，应改用 column。",
+    ":has() 的选择器列表写太长会拖慢每次勾选后的样式重算；把每根杆的规则拆成四组 :is() 后，命中范围仍然清晰，重算也集中在该杆子树。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "3D 走马灯、锥形高光动画、滚动时间轴都无法在 PPTX 里保留",
+      "算盘与卡片的状态依赖表单控件，幻灯片里没有可点的输入",
+      "只有颜色对比与容器查询两组能截成静态图讲清"
+    ],
+    "fallback": "只把 04 三空间配色与 05 容器查询两组静态化：04 截三条渐变加三个混色圆，05 并排截宽态与窄态。01 可补一张读数截图；02、03、06、07 在 PPTX 里用编号加一句说明占位，不承诺动效。"
+  },
+  "variants": [
+    {
+      "name": "只用 :has 的开关面板",
+      "description": "去掉 3D、滚动时间轴与容器查询，只保留 01 的珠子与 04 的三空间混色，做成四组互斥开关，适合嵌进设置页。"
+    },
+    {
+      "name": "横向手卷版",
+      "description": "把七组展品排进一条横向 scroll-snap 轨道，左右翻阅，每组占一屏；滚动条同时充当进度指示。"
+    },
+    {
+      "name": "静态降级版",
+      "description": "去 3D 与动画，只保留 04 的颜色对比、05 的双态卡片与 07 的格区布局，可直接进 PPTX 或打印。"
+    },
+    {
+      "name": "整屏多宝格版",
+      "description": "把 07 的 grid-template-areas 扩到 12 格，每格塞一件小组件，整页变成可缩放的展柜，适合大屏陈列。"
+    }
+  ],
+  "related": ["06-specimen-shell"]
+}

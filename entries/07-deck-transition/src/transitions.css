@@ -1,0 +1,151 @@
+/* transitions.css — 八种 CSS 转场 + 节拍条
+ *
+ * 来源：The Last Boring Slide 的行为观察（S07）。原件转场由混淆代码驱动，
+ * 本文件是重新实现的视觉等价，不是逐帧还原。参数与节拍模型见 PROVENANCE。
+ *
+ * 用法：
+ *   <div class="deck" data-tr="fold">
+ *     <section class="deck-page is-current">...</section>
+ *     <section class="deck-page is-incoming">...</section>
+ *   </div>
+ *   给 .is-incoming 加上 .tr-<name> 即可播放；动画结束由 JS 交换两层。
+ */
+
+:root {
+  --tr-dur: 900ms;
+  --tr-ease-fade: cubic-bezier(0.4, 0, 0.2, 1);
+  --tr-ease-wash: cubic-bezier(0.76, 0, 0.24, 1);
+  --tr-ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tr-ease-tear: cubic-bezier(0.7, 0, 0.3, 1);
+  --tr-ease-slam: cubic-bezier(0.15, 0.9, 0.2, 1);
+  --tr-ease-flaps: steps(6, end);
+  --tr-ease-line: cubic-bezier(0.8, 0, 0.2, 1);
+  --tr-ease-daybreak: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.deck {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  perspective: 1400px;
+  isolation: isolate;
+}
+
+.deck-page {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-raised);
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+/* 1. fade：只改不透明度，最安全，投影和录屏都不会出错 */
+.deck-page.tr-fade { animation: tr-fade var(--tr-dur) var(--tr-ease-fade) both; }
+@keyframes tr-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 2. wash：斜边从右往左刷过，像一层颜料 */
+.deck-page.tr-wash { animation: tr-wash var(--tr-dur) var(--tr-ease-wash) both; }
+@keyframes tr-wash {
+  from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); }
+  to { clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%); }
+}
+
+/* 3. fold：沿左边折开，必须给父级 perspective，否则退化成缩放 */
+.deck-page.tr-fold {
+  transform-origin: left center;
+  animation: tr-fold var(--tr-dur) var(--tr-ease-fold) both;
+}
+@keyframes tr-fold {
+  0% { transform: rotateY(-96deg); filter: brightness(0.35); }
+  60% { filter: brightness(0.95); }
+  100% { transform: rotateY(0deg); filter: none; }
+}
+
+/* 4. tear：锯齿边界。两侧顶点数必须一致，浏览器才能插值 */
+.deck-page.tr-tear { animation: tr-tear var(--tr-dur) var(--tr-ease-tear) both; }
+@keyframes tr-tear {
+  0% {
+    clip-path: polygon(106% 0, 111% 12%, 104% 25%, 112% 38%, 105% 50%, 110% 62%, 103% 75%, 111% 88%, 105% 100%, 100% 100%, 100% 0);
+  }
+  100% {
+    clip-path: polygon(-6% 0, -1% 12%, -8% 25%, 0 38%, -7% 50%, -2% 62%, -9% 75%, -1% 88%, -7% 100%, 0 100%, 0 0);
+  }
+}
+
+/* 5. slam：过冲后落定，配合整个舞台的短促位移 */
+.deck-page.tr-slam { animation: tr-slam var(--tr-dur) var(--tr-ease-slam) both; }
+@keyframes tr-slam {
+  0% { transform: scale(1.22); filter: brightness(2.1) contrast(1.2); }
+  38% { transform: scale(1.03); filter: brightness(1.1); }
+  100% { transform: scale(1); filter: none; }
+}
+.deck.is-slam { animation: tr-shake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes tr-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(1px); }
+}
+
+/* 6. flaps：clip-path 的 inset 配 steps，按六行揭开，像翻一叠纸 */
+.deck-page.tr-flaps { animation: tr-flaps var(--tr-dur) var(--tr-ease-flaps) both; }
+@keyframes tr-flaps {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* 7. line：一条扫描线领先于揭开的边 */
+.deck-page.tr-line { animation: tr-line var(--tr-dur) var(--tr-ease-line) both; }
+@keyframes tr-line {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.deck-scan {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 65%, transparent);
+  z-index: 4;
+  pointer-events: none;
+}
+.deck-scan.is-run { animation: tr-scan var(--tr-dur) var(--tr-ease-line) both; }
+@keyframes tr-scan { from { left: 100%; } to { left: 0; } }
+
+/* 8. daybreak：底部圆形的遮罩扩张。mask-size 可动画，Safari 需要 -webkit- */
+.deck-page.tr-daybreak {
+  -webkit-mask-image: radial-gradient(circle at 50% 100%, var(--ink) 0%, var(--ink) 58%, transparent 60%);
+  mask-image: radial-gradient(circle at 50% 100%, var(--ink) 0%, var(--ink) 58%, transparent 60%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 50% 100%;
+  mask-position: 50% 100%;
+  -webkit-mask-size: 0% 0%;
+  mask-size: 0% 0%;
+  animation: tr-daybreak var(--tr-dur) var(--tr-ease-daybreak) both;
+}
+@keyframes tr-daybreak {
+  from { -webkit-mask-size: 0% 0%; mask-size: 0% 0%; }
+  to { -webkit-mask-size: 240% 240%; mask-size: 240% 240%; }
+}
+
+/* ---- 节拍条 ---- */
+.beat-bar {
+  height: 1px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.beat-bar i { display: block; width: 0; height: 100%; background: var(--accent); }
+.beat-bar i.is-run { animation: beat-fill var(--beat-dur, 4200ms) linear both; }
+@keyframes beat-fill { from { width: 0; } to { width: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-page, .deck-scan, .deck, .beat-bar i {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

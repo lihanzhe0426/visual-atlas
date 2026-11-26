@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HUD 设计系统 · 工业风界面样板</title>
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<style>
+/* ==========================================================================
+   05-hud-system / demo
+   取自 sources/originals/jimao-aaa-v1.html 的 <style> L8-347。
+   取用范围与改动见 ../PROVENANCE.md。色值全部走 tokens 槽位。
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* 可调参数，默认值对应原件 */
+  --track-caps: 0.26em;          /* 原件全大写小字的字距，L44 */
+  --title-min: 44px;             /* clamp 下限，原件 56px（L340） */
+  --title-max: 96px;             /* clamp 上限，原件 148px */
+  --panel-alpha: 0.82;           /* 面板不透明度，原件 --plate-solid .9 */
+  --locin-steps: 28;             /* 逐字显现的 steps 数，L306 */
+
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --gl: max(24px, env(safe-area-inset-left, 0px));
+  --gr: max(24px, env(safe-area-inset-right, 0px));
+
+  --f-display: var(--font-display);
+  --f-label: var(--font-body);
+  --f-mono: var(--font-mono);
+
+  --hud-shadow: 0 0 2px color-mix(in srgb, var(--surface) 78%, transparent),
+                0 1px 5px color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--f-label);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- 页眉：只承担条目身份，不参与 HUD 版式 ---- */
+.masthead {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--gr) 0 var(--gl);
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+  z-index: 20;
+}
+.mast-id { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.mast-kicker {
+  font: 600 10px/1 var(--f-mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.mast-title {
+  font: 600 13px/1 var(--f-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.mast-meta { display: flex; gap: 18px; font: 500 10px/1 var(--f-mono); letter-spacing: 0.14em; color: var(--ink-faint); text-transform: uppercase; }
+
+/* ---- 舞台 ---- */
+.stage {
+  position: fixed;
+  inset: 44px 0 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent) 5%, transparent) 0%, transparent 58%),
+    var(--surface);
+}
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--surface) 70%, transparent) 100%);
+}
+.grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 1px, transparent 1px 80px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 1px, transparent 1px 80px);
+}
+.grid.off { opacity: 0; }
+
+/* 统一的小标签：每个控件上方或侧边的名字 */
+.spec {
+  position: absolute;
+  font: 500 9px/1 var(--f-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  opacity: 0.78;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- 罗盘带（原件 L47-64） ---- */
+.h-compass {
+  position: absolute;
+  top: calc(18px + var(--sat));
+  left: var(--gl);
+  width: min(420px, calc(100vw - 2 * var(--gl)));
+  height: 62px;
+  z-index: 4;
+}
+.h-compass .spec { top: -15px; left: 0; }
+.h-tape-wrap {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 28px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 16%, var(--ink) 84%, transparent);
+  mask-image: linear-gradient(90deg, transparent, var(--ink) 16%, var(--ink) 84%, transparent);
+}
+.h-tape {
+  position: absolute;
+  left: 50%; top: 0;
+  width: 2160px;
+  height: 100%;
+  will-change: transform;
+}
+.h-tape i {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--ink);
+  box-shadow: 0 0 2px color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.h-tape i.mn { height: 3px; opacity: 0.4; }
+.h-tape i.md { height: 6px; opacity: 0.72; }
+.h-tape i.mj { height: 10px; width: 2px; margin-left: -1px; }
+.h-tape b {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.h-tape b.card {
+  font: 700 15px/1 var(--f-display);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.h-tape b.num {
+  font: 400 9px/1.7 var(--f-mono);
+  color: var(--ink-muted);
+}
+.h-needle {
+  position: absolute;
+  left: 50%; top: 14px;
+  width: 2px; height: 16px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.h-heading {
+  position: absolute;
+  right: 0; top: 34px;
+  font: 500 10px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+/* ---- 目标追踪（原件 L67-77） ---- */
+.h-obj {
+  position: absolute;
+  top: calc(24px + var(--sat));
+  right: var(--gr);
+  width: min(300px, 34vw);
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  text-shadow: var(--hud-shadow);
+  z-index: 4;
+}
+.h-obj .spec { top: -15px; left: 12px; }
+.h-k {
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.h-obj-t {
+  margin: 7px 0 8px;
+  font: 600 clamp(17px, 1.6vw, 22px)/1.2 var(--f-label);
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+.h-relays {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.h-relays span { margin-right: 3px; }
+.h-relays i {
+  width: 9px; height: 9px;
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 0 2px color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.h-relays i.cut { background: var(--accent); border-color: var(--accent); }
+.h-relays b {
+  margin-left: 5px;
+  font: 500 10px/1 var(--f-mono);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+@keyframes objflash {
+  0% { border-left-color: var(--ink); }
+  100% { border-left-color: var(--accent); }
+}
+.h-obj.flash { animation: objflash 0.9s ease-out; }
+
+/* ---- 警报条（原件 L79-83） ---- */
+.h-warn {
+  position: absolute;
+  left: 50%; top: calc(96px + var(--sat));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--accent);
+  font: 700 clamp(16px, 2vw, 26px)/1 var(--f-display);
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  text-transform: uppercase;
+  padding: 8px 0 7px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  z-index: 3;
+}
+@keyframes warn {
+  0% { opacity: 0; letter-spacing: 0.5em; }
+  8% { opacity: 1; letter-spacing: 0.24em; }
+  14% { opacity: 0.35; }
+  20%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.h-warn.play { animation: warn 3.4s linear both; }
+
+/* ---- 准星与命中标记（原件 L85-96） ---- */
+.h-cross {
+  position: absolute;
+  left: 50%; top: 46%;
+  width: 0; height: 0;
+  z-index: 5;
+}
+.h-cross i {
+  position: absolute;
+  left: 0; top: 0;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.h-cross .c-t, .h-cross .c-b { width: 2px; height: 9px; transform: translate3d(-50%, 0, 0); }
+.h-cross .c-t { top: -16px; }
+.h-cross .c-b { top: 7px; }
+.h-cross .c-l, .h-cross .c-r { width: 9px; height: 2px; transform: translate3d(0, -50%, 0); }
+.h-cross .c-l { left: -16px; }
+.h-cross .c-r { left: 7px; }
+.h-cross .c-dot { width: 2px; height: 2px; margin: -1px 0 0 -1px; opacity: 0.85; }
+.h-cross .spec { left: 22px; top: 14px; }
+
+.h-hit {
+  position: absolute;
+  left: 62%; top: 64%;
+  width: 30px; height: 30px;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+  z-index: 5;
+}
+.h-hit i {
+  position: absolute;
+  width: 2px; height: 11px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 50%, transparent);
+}
+.h-hit i:nth-child(1) { left: 3px; top: 0; transform: rotate(-45deg); }
+.h-hit i:nth-child(2) { right: 3px; top: 0; transform: rotate(45deg); }
+.h-hit i:nth-child(3) { left: 3px; bottom: 0; transform: rotate(45deg); }
+.h-hit i:nth-child(4) { right: 3px; bottom: 0; transform: rotate(-45deg); }
+.h-hit .spec { left: 24px; top: 8px; }
+
+/* ---- 受击方向弧（原件 L99-103） ---- */
+.h-arc {
+  position: absolute;
+  left: 50%; top: 46%;
+  width: min(64vh, 800px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+  will-change: transform, opacity;
+  pointer-events: none;
+  z-index: 2;
+}
+.h-arc svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.h-arc path { fill: none; stroke: var(--warn); stroke-width: 4; opacity: 0.9; }
+.h-arc path.tip { stroke-width: 2.5; }
+.h-arc .spec { left: 12%; top: 12%; }
+@keyframes arcHit {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
+  18% { opacity: 1; }
+  100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+}
+.h-arc.hit { animation: arcHit 0.72s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* ---- 交互提示（原件 L106-114） ---- */
+.h-prompt {
+  position: absolute;
+  left: 50%; top: 69%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  z-index: 5;
+}
+.h-prompt .spec { left: 0; top: -18px; }
+.h-prompt svg { width: 44px; height: 44px; flex: none; }
+.h-prompt circle { fill: none; stroke-width: 3; }
+.h-prompt .bg { stroke: var(--ink-faint); fill: color-mix(in srgb, var(--surface) 55%, transparent); }
+.h-prompt .fg { stroke: var(--accent); stroke-dasharray: 96 150; transform: rotate(-90deg); transform-origin: 24px 24px; }
+.h-key {
+  position: absolute;
+  left: 0; top: 0;
+  width: 44px;
+  text-align: center;
+  font: 700 18px/44px var(--f-display);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.h-plabel {
+  font: 600 14px/1 var(--f-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 8px 10px 7px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-left: 2px solid var(--accent);
+}
+
+/* ---- 血量（原件 L126-133） ---- */
+.h-health {
+  position: absolute;
+  left: var(--gl);
+  bottom: calc(26px + var(--sab));
+  text-shadow: var(--hud-shadow);
+  z-index: 4;
+}
+.h-health .spec { top: -16px; left: 0; }
+.h-hp-row { display: flex; align-items: flex-end; gap: 10px; margin-top: 6px; }
+.h-hp-n {
+  font: 700 34px/0.82 var(--f-display);
+  letter-spacing: 0.02em;
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+}
+.h-hp-bar { display: flex; gap: 3px; padding-bottom: 2px; }
+.h-hp-bar i {
+  width: 15px; height: 5px;
+  background: var(--ink);
+  box-shadow: 0 0 2px color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.h-hp-bar i.off { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-faint); }
+
+/* ---- 弹药（原件 L136-149） ---- */
+.h-ammo {
+  position: absolute;
+  right: var(--gr);
+  bottom: calc(26px + var(--sab));
+  text-align: right;
+  text-shadow: var(--hud-shadow);
+  z-index: 4;
+}
+.h-ammo .spec { top: -16px; right: 0; }
+.h-cue {
+  height: 15px;
+  font: 600 11px/15px var(--f-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+@keyframes blink { 0% { opacity: 1; } 100% { opacity: 0.35; } }
+.h-cue.urgent { color: var(--warn); animation: blink 0.7s steps(2, jump-none) infinite; }
+.h-ammo-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+.h-ammo-n {
+  font: 700 76px/0.8 var(--f-display);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.h-ammo-r { font: 500 14px/1 var(--f-mono); color: var(--ink); padding-bottom: 3px; }
+.h-ammo-r::before { content: "/ "; color: var(--ink-muted); }
+.h-pips { display: flex; justify-content: flex-end; gap: 2px; margin: 9px 0 7px; }
+.h-pips i {
+  width: 3px; height: 11px;
+  background: var(--ink);
+  box-shadow: 0 0 2px color-mix(in srgb, var(--surface) 50%, transparent);
+}
+.h-pips i.off { background: var(--ink-faint); box-shadow: none; }
+.h-wname {
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: 0.28em;
+  margin-right: -0.28em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* ---- 世界标记（原件 L152-160） ---- */
+.h-wm {
+  position: absolute;
+  width: 0; height: 0;
+  color: var(--accent);
+  z-index: 3;
+}
+.h-wm i {
+  position: absolute;
+  left: -5px; top: -5px;
+  width: 10px; height: 10px;
+  border: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  box-shadow: 0 0 3px color-mix(in srgb, var(--surface) 50%, transparent);
+}
+.h-wm b {
+  position: absolute;
+  left: -30px; top: -25px;
+  width: 60px;
+  text-align: center;
+  font: 700 11px/1 var(--f-display);
+  letter-spacing: 0.08em;
+}
+.h-wm span {
+  position: absolute;
+  left: -30px; top: 12px;
+  width: 60px;
+  text-align: center;
+  font: 400 9px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+.h-wm .spec { left: 16px; top: -4px; }
+
+/* ---- 地点卡：clip-path + steps 逐字显现（原件 L300-306） ---- */
+.loc-card {
+  position: absolute;
+  left: var(--gl);
+  bottom: calc(176px + var(--sab));
+  padding-left: 16px;
+  max-width: calc(100vw - var(--gl) - var(--gr) - 16px);
+  text-shadow: var(--hud-shadow);
+  z-index: 3;
+}
+.loc-card > i {
+  position: absolute;
+  left: 0; top: 2px; bottom: 2px;
+  width: 3px;
+  background: var(--accent);
+}
+.loc-card .spec { top: -16px; left: 16px; }
+.loc-card b {
+  display: block;
+  font: 700 clamp(var(--title-min), 4.4vw, var(--title-max))/1.05 var(--f-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  clip-path: none;
+}
+.loc-card span {
+  display: block;
+  margin-top: 7px;
+  font: 400 10px/1.4 var(--f-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+@keyframes locin {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 -2% 0 0); }
+}
+.loc-card.reveal b { animation: locin 1.1s steps(var(--locin-steps), end) both; }
+/* ---- 菜单屏（原件 L194-263） ---- */
+.menu {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+}
+.menu[hidden] { display: none; }
+body.menu-open .h-compass,
+body.menu-open .h-obj,
+body.menu-open .h-warn,
+body.menu-open .h-cross,
+body.menu-open .h-hit,
+body.menu-open .h-arc,
+body.menu-open .h-wm,
+body.menu-open .h-prompt,
+body.menu-open .h-health,
+body.menu-open .h-ammo,
+body.menu-open .loc-card,
+body.menu-open .panel,
+body.menu-open .dock { visibility: hidden; }
+.m-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--surface) 88%, transparent) 0%, color-mix(in srgb, var(--surface) 52%, transparent) 38%, transparent 72%),
+    linear-gradient(0deg, color-mix(in srgb, var(--surface) 72%, transparent) 0%, transparent 46%);
+}
+.m-title {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  height: 100%;
+  padding: 44px max(var(--gr), 5vw) 48px max(var(--gl), 5vw);
+}
+.m-title-main { max-width: 640px; min-width: 0; }
+.m-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font: 600 11px/1.2 var(--f-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.m-tag {
+  padding: 4px 7px 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 900 13px/1 var(--f-display);
+  letter-spacing: 0.06em;
+}
+.m-dim { color: var(--ink-faint); }
+.m-word {
+  margin: 16px 0 14px;
+  font: 900 clamp(var(--title-min), 7.4vw, 108px)/1.04 var(--f-display);
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.m-premise {
+  position: relative;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  max-width: 32em;
+  font: 500 15px/1.5 var(--f-label);
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+.m-premise::before {
+  content: "";
+  position: absolute;
+  left: 0; top: -2px;
+  width: 64px; height: 3px;
+  background: var(--accent);
+}
+.m-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  padding: 2px 30px 0;
+}
+.btn.primary:hover { background: var(--accent-hot); border-color: var(--accent-hot); }
+.m-note {
+  margin: 14px 0 0;
+  max-width: 52ch;
+  font: 400 10px/1.6 var(--f-mono);
+  color: var(--ink-faint);
+}
+.m-card {
+  position: relative;
+  width: min(320px, 34vw);
+  flex: none;
+  align-self: center;
+  padding: 20px 20px 18px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+}
+.m-card .m-k {
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.m-card .m-h {
+  margin: 8px 0 10px;
+  font: 900 38px/0.95 var(--f-display);
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.m-stats { margin: 0; }
+.m-stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0 7px;
+  border-top: 1px solid var(--rule);
+}
+.m-stats > div:last-child { border-bottom: 1px solid var(--rule); }
+.m-stats dt {
+  font: 500 11px/1 var(--f-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.m-stats dd { margin: 0; font: 500 13px/1 var(--f-mono); color: var(--ink); }
+.menu-close { position: absolute; top: 16px; right: 16px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+
+/* ---- 右侧设置面板（原件 L265-298） ---- */
+.panel {
+  position: absolute;
+  top: calc(140px + var(--sat));
+  right: var(--gr);
+  width: min(340px, calc(100vw - 2 * var(--gl)));
+  max-height: calc(100% - 300px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) calc(var(--panel-alpha) * 100%), transparent);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+  z-index: 6;
+}
+.panel-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px 0 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.tabs { display: flex; gap: 20px; }
+.tab {
+  font: 600 12px/1 var(--f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 12px 0 10px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab:hover { color: var(--ink); }
+.panel-badge { font: 500 9px/1 var(--f-mono); letter-spacing: 0.2em; color: var(--ink-faint); }
+.panel-b {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 4px 18px 18px;
+}
+.panel-b[hidden] { display: none; }
+.panel-b h3 {
+  margin: 16px 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.row {
+  display: grid;
+  gap: 10px;
+  padding: 13px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.row label {
+  font: 600 11px/1 var(--f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.seg { display: flex; }
+.seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  font: 600 11px/1 var(--f-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  margin-left: -1px;
+  padding: 1px 0 0;
+  cursor: pointer;
+}
+.seg button:first-child { margin-left: 0; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.slider { display: flex; align-items: center; gap: 12px; }
+.slider output {
+  min-width: 5ch;
+  text-align: right;
+  font: 500 11px/1 var(--f-mono);
+  color: var(--ink);
+}
+.slider input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.slider input::-webkit-slider-runnable-track { height: 2px; background: var(--ink-faint); }
+.slider input::-moz-range-track { height: 2px; background: var(--ink-faint); }
+.slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px; height: 20px;
+  margin-top: -9px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+.slider input::-moz-range-thumb { width: 10px; height: 20px; background: var(--accent); border: 0; border-radius: 0; }
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  padding: 3px 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.02em;
+}
+.toggle i {
+  position: relative;
+  width: 42px; height: 20px;
+  border: 1px solid var(--ink-faint);
+}
+.toggle i::after {
+  content: "";
+  position: absolute;
+  left: 3px; top: 3px;
+  width: 16px; height: 12px;
+  background: var(--ink-muted);
+  transition: transform 0.12s, background 0.12s;
+}
+.toggle[aria-pressed="true"] i { border-color: var(--accent); }
+.toggle[aria-pressed="true"] i::after { transform: translateX(19px); background: var(--accent); }
+.btn {
+  font: 600 11px/1 var(--f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  min-height: 36px;
+  padding: 2px 14px 0;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.btn:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.btn.small { min-height: 32px; font-size: 10px; padding: 1px 12px 0; }
+.token-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 10px;
+  margin-top: 4px;
+}
+.token-grid code {
+  font: 400 10px/1.7 var(--f-mono);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-note {
+  margin: 14px 0 0;
+  font: 400 10px/1.6 var(--f-mono);
+  color: var(--ink-faint);
+}
+
+/* ---- 底部演示按钮 ---- */
+.dock {
+  position: absolute;
+  left: 50%; bottom: calc(26px + var(--sab));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 7;
+}
+.dock .btn { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+
+/* 中等宽度：世界标记的说明文字会碰到右侧面板，先收掉标签 */
+@media (max-width: 1200px) {
+  .h-wm .spec { display: none; }
+}
+
+/* ---- 断点：原件 760px（L309），此处抬到 900px 容纳面板 ---- */
+@media (max-width: 900px) {
+  .h-compass { width: min(320px, calc(100vw - 2 * var(--gl))); }
+  .h-obj { top: calc(96px + var(--sat)); width: min(300px, 52vw); }
+  .h-warn { top: calc(174px + var(--sat)); }
+  .panel { top: auto; bottom: calc(96px + var(--sab)); max-height: 46vh; }
+  .loc-card { bottom: calc(210px + var(--sab)); }
+  .h-hit { left: 58%; top: 58%; }
+  .h-arc .spec { display: none; }
+  .m-title { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 20px; padding-bottom: 36px; }
+  .m-card { width: 100%; max-width: 420px; align-self: flex-start; }
+  .m-word { white-space: normal; font-size: clamp(40px, 12vw, 72px); }
+}
+@media (max-width: 620px) {
+  .mast-meta { display: none; }
+  .h-obj { width: 58vw; }
+  .h-obj-t { font-size: 16px; }
+  .h-ammo-n { font-size: 54px; }
+  .h-health .h-hp-bar i:nth-child(n+9) { display: none; }
+  .dock { flex-wrap: wrap; justify-content: center; width: 76vw; }
+  .panel { display: none; }
+}
+
+/* ---- 动效降级（原件 L333-337） ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .h-warn.play { animation: none; opacity: 1; }
+  .h-cue.urgent { animation: none; }
+  .loc-card b { clip-path: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="mast-id">
+    <span class="mast-kicker">VISUAL ATLAS / 05</span>
+    <span class="mast-title">HUD 设计系统</span>
+  </div>
+  <div class="mast-meta">
+    <span>24 ITEMS</span>
+    <span>0 WEBGL</span>
+    <span>ZERO DEPS</span>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="grid" id="grid" aria-hidden="true"></div>
+
+  <!-- 罗盘带 -->
+  <section class="h-compass" aria-label="罗盘带">
+    <span class="spec">罗盘带 COMPASS</span>
+    <div class="h-tape-wrap"><div class="h-tape" id="tape" aria-hidden="true"></div></div>
+    <i class="h-needle" aria-hidden="true"></i>
+    <span class="h-heading">042 NE / 6.2 kn</span>
+  </section>
+
+  <!-- 警报条 -->
+  <div class="h-warn" id="warn" role="status">中继离线 · 信号中断</div>
+
+  <!-- 目标追踪 -->
+  <section class="h-obj" id="obj" aria-label="目标追踪">
+    <span class="spec">目标追踪 OBJECTIVE</span>
+    <div class="h-k">当前目标</div>
+    <h1 class="h-obj-t">恢复三处中继</h1>
+    <div class="h-relays">
+      <span>中继</span><i class="cut"></i><i></i><i></i><b>1 / 3</b>
+    </div>
+  </section>
+
+  <!-- 准星 -->
+  <div class="h-cross" aria-label="准星">
+    <i class="c-t"></i><i class="c-b"></i><i class="c-l"></i><i class="c-r"></i><i class="c-dot"></i>
+    <span class="spec">准星 RETICLE</span>
+  </div>
+
+  <!-- 命中标记 -->
+  <div class="h-hit" aria-label="命中标记">
+    <i></i><i></i><i></i><i></i>
+    <span class="spec">命中标记 HIT</span>
+  </div>
+
+  <!-- 受击方向弧 -->
+  <div class="h-arc" id="arc" aria-hidden="true">
+    <svg viewBox="0 0 400 400" role="presentation">
+      <path d="M35.8 156 A170 170 0 0 1 102.5 60.7"></path>
+      <path class="tip" d="M62 190 A138 138 0 0 1 118 111"></path>
+      <path class="tip" d="M86 108 L96 118 M104 88 L112 100"></path>
+    </svg>
+    <span class="spec">受击方向弧 DAMAGE ARC</span>
+  </div>
+
+  <!-- 世界标记 -->
+  <div class="h-wm" style="left:59%; top:31%">
+    <i></i><b>R-02</b><span>中继站</span>
+    <span class="spec">世界标记 WORLD MARK</span>
+  </div>
+
+  <!-- 交互提示 -->
+  <div class="h-prompt" aria-label="交互提示">
+    <span class="spec">交互提示 PROMPT</span>
+    <svg viewBox="0 0 48 48" role="presentation">
+      <circle class="bg" cx="24" cy="24" r="20"></circle>
+      <circle class="fg" cx="24" cy="24" r="20"></circle>
+    </svg>
+    <span class="h-key">E</span>
+    <span class="h-plabel">开启中继</span>
+  </div>
+
+  <!-- 地点卡 + 逐字标题 -->
+  <div class="loc-card" id="loc">
+    <i aria-hidden="true"></i>
+    <span class="spec">地点卡 LOC-CARD / clip-path + steps</span>
+    <b id="locTitle">港区 七号泊位</b>
+    <span>PORT AUTHORITY / BERTH 07</span>
+  </div>
+
+  <!-- 血量 -->
+  <div class="h-health" aria-label="血量">
+    <span class="spec">血量 HEALTH</span>
+    <div class="h-k">生命体征</div>
+    <div class="h-hp-row">
+      <div class="h-hp-n">68</div>
+      <div class="h-hp-bar" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i class="off"></i><i class="off"></i><i class="off"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹药 -->
+  <div class="h-ammo" aria-label="弹药">
+    <span class="spec">弹药 AMMO</span>
+    <div class="h-cue urgent" id="cue">低弹药</div>
+    <div class="h-ammo-row">
+      <div class="h-ammo-n">24</div>
+      <div class="h-ammo-r">96</div>
+    </div>
+    <div class="h-pips" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i>
+    </div>
+    <div class="h-wname">MK-12 / 自动步枪</div>
+  </div>
+
+  <!-- 设置面板 -->
+  <aside class="panel" aria-label="设置面板">
+    <div class="panel-h">
+      <div class="tabs" role="tablist" aria-label="面板页">
+        <button class="tab" role="tab" id="tab-tune" aria-selected="true" aria-controls="pane-tune" data-tab="tune">调参</button>
+        <button class="tab" role="tab" id="tab-tokens" aria-selected="false" aria-controls="pane-tokens" data-tab="tokens">令牌</button>
+      </div>
+      <span class="panel-badge">UI</span>
+    </div>
+
+    <div class="panel-b" id="pane-tune" role="tabpanel" aria-labelledby="tab-tune" data-pane="tune">
+      <h3>显示</h3>
+      <div class="row">
+        <label id="seg-label">面板不透明度</label>
+        <div class="seg" role="group" aria-labelledby="seg-label">
+          <button type="button" data-alpha="0.42" aria-pressed="false">薄</button>
+          <button type="button" data-alpha="0.82" aria-pressed="true">标准</button>
+          <button type="button" data-alpha="0.97" aria-pressed="false">厚</button>
+        </div>
+      </div>
+      <div class="row">
+        <label for="track">全大写字距</label>
+        <div class="slider">
+          <input id="track" type="range" min="8" max="40" step="1" value="26">
+          <output id="trackOut" for="track">0.26em</output>
+        </div>
+      </div>
+      <div class="row">
+        <label>辅助网格</label>
+        <button type="button" class="toggle" id="gridToggle" aria-pressed="true"><i aria-hidden="true"></i><span>显示 80px 网格</span></button>
+      </div>
+      <div class="row" style="border-bottom:0">
+        <label>逐字标题</label>
+        <button type="button" class="btn small" id="replayLoc">重播 clip-path 动画</button>
+      </div>
+    </div>
+
+    <div class="panel-b" id="pane-tokens" role="tabpanel" aria-labelledby="tab-tokens" data-pane="tokens" hidden>
+      <h3>24 项 token</h3>
+      <div class="token-grid">
+        <code>--ink</code><code>--ink-2</code>
+        <code>--bone</code><code>--bone-dim</code>
+        <code>--bone-faint</code><code>--signal</code>
+        <code>--signal-hot</code><code>--rust</code>
+        <code>--steel</code><code>--alarm</code>
+        <code>--line</code><code>--plate</code>
+        <code>--plate-solid</code><code>--f-display</code>
+        <code>--f-label</code><code>--f-mono</code>
+        <code>--sat</code><code>--sab</code>
+        <code>--sal</code><code>--sar</code>
+        <code>--gl</code><code>--gr</code>
+        <code>--shadow</code><code>color-scheme</code>
+      </div>
+      <p class="panel-note">原件 L11-23。23 个自定义属性加 <code>color-scheme</code> 共 24 项。demo 里全部映射到 <code>tokens/</code> 槽位。</p>
+    </div>
+  </aside>
+
+  <!-- 菜单屏：默认隐藏，用底部按钮打开 -->
+  <div class="menu" id="menu" hidden>
+    <div class="m-veil"></div>
+    <div class="m-title">
+      <div class="m-title-main">
+        <div class="m-eyebrow">
+          <span class="m-tag">BRIEF</span>
+          <span>港区 / 03:40</span>
+          <span class="m-dim">单人</span>
+        </div>
+        <h2 class="m-word">七号泊位</h2>
+        <p class="m-premise">三处中继离线。恢复供电，再从东侧撤离。</p>
+        <div class="m-actions">
+          <button type="button" class="btn primary">开始</button>
+          <button type="button" class="btn">设置</button>
+          <button type="button" class="btn">操作</button>
+        </div>
+        <p class="m-note">标题屏的遮罩只压文字一侧，右侧留出场景。这一段是原件 L194-263 的菜单语汇。</p>
+      </div>
+      <div class="m-card">
+        <div class="m-k">SESSION / 记录</div>
+        <h3 class="m-h">暂停</h3>
+        <dl class="m-stats">
+          <div><dt>已用时</dt><dd>12:48</dd></div>
+          <div><dt>中继</dt><dd>1 / 3</dd></div>
+          <div><dt>评级</dt><dd>B</dd></div>
+        </dl>
+        <p class="m-note">暂停卡与标题屏共用 .m-* 版式：纯色底、1px 线、顶部 3px 色条。</p>
+      </div>
+    </div>
+    <button type="button" class="btn small menu-close" id="menuClose">关闭</button>
+  </div>
+
+  <!-- 演示按钮 -->
+  <div class="dock">
+    <button type="button" class="btn small" id="fireArc">受击弧</button>
+    <button type="button" class="btn small" id="fireHit">命中标记</button>
+    <button type="button" class="btn small" id="fireWarn">警报条</button>
+    <button type="button" class="btn small" id="menuOpen">菜单屏</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---- 罗盘刻度带：每度 6px，中心对准 042° ---- */
+  var tape = document.getElementById("tape");
+  var frag = document.createDocumentFragment();
+  var i, b, deg, el;
+
+  for (deg = 0; deg <= 360; deg += 2) {
+    el = document.createElement("i");
+    el.style.left = (deg * 6) + "px";
+    el.className = deg % 30 === 0 ? "mj" : (deg % 10 === 0 ? "md" : "mn");
+    frag.appendChild(el);
+  }
+  for (deg = 0; deg <= 360; deg += 30) {
+    if (deg % 90 === 0) { continue; }
+    b = document.createElement("b");
+    b.className = "num";
+    b.style.left = (deg * 6) + "px";
+    b.textContent = ("00" + deg).slice(-3);
+    frag.appendChild(b);
+  }
+  ["N", "E", "S", "W"].forEach(function (d, k) {
+    b = document.createElement("b");
+    b.className = "card";
+    b.style.left = (k * 90 * 6) + "px";
+    b.textContent = d;
+    frag.appendChild(b);
+  });
+  tape.appendChild(frag);
+  tape.style.transform = "translateX(" + (-42 * 6) + "px)";
+
+  /* ---- 面板：页签 ---- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        var pane = document.querySelector('[data-pane="' + t.dataset.tab + '"]');
+        if (pane) { pane.hidden = !on; }
+      });
+    });
+  });
+
+  /* ---- 三段切换器：面板不透明度 ---- */
+  var segButtons = Array.prototype.slice.call(document.querySelectorAll(".seg button"));
+  segButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      segButtons.forEach(function (x) { x.setAttribute("aria-pressed", x === btn ? "true" : "false"); });
+      document.documentElement.style.setProperty("--panel-alpha", btn.dataset.alpha);
+    });
+  });
+
+  /* ---- 滑杆：全大写字距 ---- */
+  var track = document.getElementById("track");
+  var trackOut = document.getElementById("trackOut");
+  track.addEventListener("input", function () {
+    var em = (Number(track.value) / 100).toFixed(2);
+    document.documentElement.style.setProperty("--track-caps", em + "em");
+    trackOut.textContent = em + "em";
+  });
+
+  /* ---- 开关：辅助网格 ---- */
+  var grid = document.getElementById("grid");
+  var gridToggle = document.getElementById("gridToggle");
+  gridToggle.addEventListener("click", function () {
+    var on = gridToggle.getAttribute("aria-pressed") !== "true";
+    gridToggle.setAttribute("aria-pressed", on ? "true" : "false");
+    grid.classList.toggle("off", !on);
+  });
+
+  /* ---- 逐字标题：animationend 后把 clip-path 复位为 none ---- */
+  var loc = document.getElementById("loc");
+  var locTitle = document.getElementById("locTitle");
+  function playLoc() {
+    locTitle.style.clipPath = "inset(0 100% 0 0)";
+    loc.classList.remove("reveal");
+    void loc.offsetWidth;
+    loc.classList.add("reveal");
+  }
+  locTitle.addEventListener("animationend", function () {
+    /* 不复位的话，inset(0 -2% 0 0) 会一直裁掉后面的内容 */
+    locTitle.style.clipPath = "none";
+    loc.classList.remove("reveal");
+  });
+  document.getElementById("replayLoc").addEventListener("click", playLoc);
+
+  /* ---- 受击弧 / 命中 / 警报：只由按钮触发，不监听键盘 ---- */
+  var arc = document.getElementById("arc");
+  document.getElementById("fireArc").addEventListener("click", function () {
+    arc.classList.remove("hit");
+    void arc.offsetWidth;
+    arc.classList.add("hit");
+  });
+  arc.addEventListener("animationend", function () { arc.classList.remove("hit"); });
+
+  var hit = document.querySelector(".h-hit");
+  document.getElementById("fireHit").addEventListener("click", function () {
+    hit.animate(
+      [
+        { opacity: 0.2, transform: "translate(-50%, -50%) scale(1.5)" },
+        { opacity: 1, transform: "translate(-50%, -50%) scale(1)" }
+      ],
+      { duration: 180, easing: "ease-out" }
+    );
+  });
+
+  var warn = document.getElementById("warn");
+  var obj = document.getElementById("obj");
+  function playWarn() {
+    warn.classList.remove("play");
+    void warn.offsetWidth;
+    warn.classList.add("play");
+    obj.classList.remove("flash");
+    void obj.offsetWidth;
+    obj.classList.add("flash");
+  }
+  document.getElementById("fireWarn").addEventListener("click", playWarn);
+  warn.addEventListener("animationend", function () { warn.classList.remove("play"); });
+
+  /* ---- 菜单屏 ---- */
+  var menu = document.getElementById("menu");
+  function openMenu() {
+    menu.hidden = false;
+    document.body.classList.add("menu-open");
+  }
+  function closeMenu() {
+    menu.hidden = true;
+    document.body.classList.remove("menu-open");
+  }
+  document.getElementById("menuOpen").addEventListener("click", openMenu);
+  document.getElementById("menuClose").addEventListener("click", closeMenu);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeMenu(); }
+  });
+
+  /* 首屏不自动播放：标题以终态示人，点按钮才看逐字揭开 */
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!-- markup.html — 七组展品的结构（对应 cabinet.css）
+     外层 .board 是 12 列网格；.item 默认跨 4 列，.wide 跨 6 列。
+     直接放进 <body> 即可，样式由 cabinet.css 提供。 -->
+
+  <main class="board">
+
+    <!-- 01 算盘 -->
+    <section class="item" aria-labelledby="h1">
+      <header class="item-head">
+        <span class="idx">01</span>
+        <h2 id="h1">算盘读数</h2>
+        <p class="feat"><code>:has()</code><code>counter()</code><code>simp-chinese-informal</code></p>
+      </header>
+      <div class="well">
+        <div class="abacus">
+          <div class="ab-frame">
+            <div class="rod">
+              <input class="h" type="checkbox" id="r1h" aria-label="百位上珠">
+              <input class="e0" type="radio" name="r1" id="r1e0" aria-label="百位下珠零">
+              <input class="e1" type="radio" name="r1" id="r1e1" aria-label="百位下珠一">
+              <input class="e2" type="radio" name="r1" id="r1e2" checked aria-label="百位下珠二">
+              <input class="e3" type="radio" name="r1" id="r1e3" aria-label="百位下珠三">
+              <input class="e4" type="radio" name="r1" id="r1e4" aria-label="百位下珠四">
+              <label class="bead hb" for="r1h"></label>
+              <span class="bead eb b1"><label class="up" for="r1e1"></label><label class="dn" for="r1e0"></label></span>
+              <span class="bead eb b2"><label class="up" for="r1e2"></label><label class="dn" for="r1e1"></label></span>
+              <span class="bead eb b3"><label class="up" for="r1e3"></label><label class="dn" for="r1e2"></label></span>
+              <span class="bead eb b4"><label class="up" for="r1e4"></label><label class="dn" for="r1e3"></label></span>
+            </div>
+            <div class="rod">
+              <input class="h" type="checkbox" id="r2h" aria-label="十位上珠">
+              <input class="e0" type="radio" name="r2" id="r2e0" aria-label="十位下珠零">
+              <input class="e1" type="radio" name="r2" id="r2e1" aria-label="十位下珠一">
+              <input class="e2" type="radio" name="r2" id="r2e2" checked aria-label="十位下珠二">
+              <input class="e3" type="radio" name="r2" id="r2e3" aria-label="十位下珠三">
+              <input class="e4" type="radio" name="r2" id="r2e4" aria-label="十位下珠四">
+              <label class="bead hb" for="r2h"></label>
+              <span class="bead eb b1"><label class="up" for="r2e1"></label><label class="dn" for="r2e0"></label></span>
+              <span class="bead eb b2"><label class="up" for="r2e2"></label><label class="dn" for="r2e1"></label></span>
+              <span class="bead eb b3"><label class="up" for="r2e3"></label><label class="dn" for="r2e2"></label></span>
+              <span class="bead eb b4"><label class="up" for="r2e4"></label><label class="dn" for="r2e3"></label></span>
+            </div>
+            <div class="rod">
+              <input class="h" type="checkbox" id="r3h" aria-label="个位上珠">
+              <input class="e0" type="radio" name="r3" id="r3e0" aria-label="个位下珠零">
+              <input class="e1" type="radio" name="r3" id="r3e1" checked aria-label="个位下珠一">
+              <input class="e2" type="radio" name="r3" id="r3e2" aria-label="个位下珠二">
+              <input class="e3" type="radio" name="r3" id="r3e3" aria-label="个位下珠三">
+              <input class="e4" type="radio" name="r3" id="r3e4" aria-label="个位下珠四">
+              <label class="bead hb" for="r3h"></label>
+              <span class="bead eb b1"><label class="up" for="r3e1"></label><label class="dn" for="r3e0"></label></span>
+              <span class="bead eb b2"><label class="up" for="r3e2"></label><label class="dn" for="r3e1"></label></span>
+              <span class="bead eb b3"><label class="up" for="r3e3"></label><label class="dn" for="r3e2"></label></span>
+              <span class="bead eb b4"><label class="up" for="r3e4"></label><label class="dn" for="r3e3"></label></span>
+            </div>
+            <i class="beam"></i>
+          </div>
+          <output class="ab-read" aria-live="polite" aria-label="当前读数"></output>
+        </div>
+      </div>
+      <p class="note">珠子可点。每颗珠子被选中时只做一件事：用 <b>counter-increment</b> 把自己的位值加进同一个计数器，读数再由 <b>counter(total, simp-chinese-informal)</b> 写成中文。</p>
+    </section>
+
+    <!-- 02 角度圆盘 -->
+    <section class="item" aria-labelledby="h2">
+      <header class="item-head">
+        <span class="idx">02</span>
+        <h2 id="h2">可动画的锥形高光</h2>
+        <p class="feat"><code>@property</code><code>conic-gradient</code></p>
+      </header>
+      <div class="well">
+        <div class="disc-wrap"><div class="disc" aria-hidden="true"></div></div>
+      </div>
+      <p class="note">只有把 <b>--turn</b> 注册成 <b>&lt;angle&gt;</b>，圆锥渐变的角度才可插值；未注册时它按字符串处理，动画只能跳变。</p>
+    </section>
+
+    <!-- 03 走马灯 -->
+    <section class="item" aria-labelledby="h3">
+      <header class="item-head">
+        <span class="idx">03</span>
+        <h2 id="h3">双层走马灯</h2>
+        <p class="feat"><code>preserve-3d</code><code>rotateY()</code><code>translateZ()</code></p>
+      </header>
+      <div class="well">
+        <div class="lantern" aria-hidden="true">
+          <div class="ln-cap ln-top"></div>
+          <div class="ln-body">
+            <div class="ln-inner">
+              <div class="ln-panel" style="--i:0"></div><div class="ln-panel" style="--i:1"></div>
+              <div class="ln-panel" style="--i:2"></div><div class="ln-panel" style="--i:3"></div>
+              <div class="ln-panel" style="--i:4"></div><div class="ln-panel" style="--i:5"></div>
+              <div class="ln-panel" style="--i:6"></div><div class="ln-panel" style="--i:7"></div>
+            </div>
+            <div class="ln-outer">
+              <div class="ln-panel" style="--i:0"></div><div class="ln-panel" style="--i:1"></div>
+              <div class="ln-panel" style="--i:2"></div><div class="ln-panel" style="--i:3"></div>
+              <div class="ln-panel" style="--i:4"></div><div class="ln-panel" style="--i:5"></div>
+              <div class="ln-panel" style="--i:6"></div><div class="ln-panel" style="--i:7"></div>
+              <div class="ln-panel" style="--i:8"></div><div class="ln-panel" style="--i:9"></div>
+              <div class="ln-panel" style="--i:10"></div><div class="ln-panel" style="--i:11"></div>
+            </div>
+          </div>
+          <div class="ln-cap ln-bot"></div>
+          <div class="ln-base"></div>
+        </div>
+      </div>
+      <p class="note">内外两层都声明 <b>transform-style: preserve-3d</b>，各自绕 Y 轴反向旋转。外层 12 片、半径 66px，内层 8 片、半径 36px。</p>
+    </section>
+
+    <!-- 04 三空间调色 -->
+    <section class="item wide" aria-labelledby="h4">
+      <header class="item-head">
+        <span class="idx">04</span>
+        <h2 id="h4">三个插值空间</h2>
+        <p class="feat"><code>color-mix()</code><code>in srgb</code><code>in oklab</code><code>in oklch</code></p>
+      </header>
+      <div class="well">
+        <div class="mix">
+          <div class="mix-row" data-space="srgb"><span>sRGB</span><i></i><b></b></div>
+          <div class="mix-row" data-space="oklab"><span>OKLab</span><i></i><b></b></div>
+          <div class="mix-row" data-space="oklch"><span>OKLCH</span><i></i><b></b></div>
+          <div class="mix-axis"><span>槽位 accent</span><span>50%</span><span>槽位 warn</span></div>
+        </div>
+      </div>
+      <p class="note">同一对槽位颜色在三个空间里插值。条带用 <b>linear-gradient(to right in …)</b>，圆点是 <b>color-mix()</b> 在 50% 处的结果；sRGB 的中点偏暗，OKLab 与 OKLCH 更接近感知均匀。</p>
+    </section>
+
+    <!-- 05 容器查询卡片 -->
+    <section class="item wide" aria-labelledby="h5">
+      <header class="item-head">
+        <span class="idx">05</span>
+        <h2 id="h5">按自身宽度换向的卡片</h2>
+        <p class="feat"><code>container / inline-size</code><code>@container</code><code>writing-mode</code></p>
+      </header>
+      <div class="well">
+        <div class="card-box">
+          <div class="id-card">
+            <p class="id-name">样品 07</p>
+            <p class="id-line">宽度自适应</p>
+            <p class="id-line">窄于此即竖排</p>
+          </div>
+        </div>
+        <span class="card-hint">右下角可拖拽改宽</span>
+      </div>
+      <p class="note">容器声明写在父级 <b>card-box</b> 上，子级用 <b>@container card (max-width: 230px)</b> 把 <b>writing-mode</b> 从横排切成 vertical-rl；写在卡片自身上不会生效。</p>
+    </section>
+
+    <!-- 06 横向手卷 -->
+    <section class="item wide" aria-labelledby="h6">
+      <header class="item-head">
+        <span class="idx">06</span>
+        <h2 id="h6">跟着滚动展开的手卷</h2>
+        <p class="feat"><code>scroll-timeline</code><code>animation-timeline</code></p>
+      </header>
+      <div class="well">
+        <div class="hs-wrap">
+          <div class="hs" tabindex="0" aria-label="横向手卷，可左右滚动">
+            <div class="hs-track">
+              <div class="hs-far"></div>
+              <div class="hs-mid"></div>
+              <div class="hs-front">横向手卷<span>SCROLL TIMELINE</span></div>
+            </div>
+          </div>
+          <div class="hs-progress"><i></i></div>
+          <p class="hs-note">当前浏览器未启用滚动时间轴，两层停在校准位置。</p>
+        </div>
+      </div>
+      <p class="note">滚动容器声明 <b>scroll-timeline: --hs inline</b>，两层分别绑定 <b>animation-timeline: --hs</b>，位移幅度为 1000px 与 380px。Firefox 尚未实现，页面用 <b>@supports</b> 给出静止的退化位置。</p>
+    </section>
+
+    <!-- 07 多宝格 -->
+    <section class="item wide" aria-labelledby="h7">
+      <header class="item-head">
+        <span class="idx">07</span>
+        <h2 id="h7">按格高缩放的格子</h2>
+        <p class="feat"><code>grid-template-areas</code><code>container / size</code><code>@container cell</code></p>
+      </header>
+      <div class="well">
+        <div class="shelf">
+          <div class="mini m-a"><b>A1</b><small>跨两列</small></div>
+          <div class="mini m-b"><b>B1</b><small>单格</small></div>
+          <div class="mini m-c"><b>C1</b><small>单格</small></div>
+          <div class="mini m-d"><b>D1</b><small>跨两列</small></div>
+          <div class="mini m-e"><b>E1</b><small>整行跨三列</small></div>
+        </div>
+      </div>
+      <p class="note">五块由 <b>grid-template-areas</b> 排成多宝格。每格声明 <b>container: cell / size</b>，格子高度不足 250px 时编号缩一号，不足 110px 时再缩一号，与整页宽度无关。</p>
+    </section>
+
+  </main>

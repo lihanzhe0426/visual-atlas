@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>标本册骨架 · 06</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-ink-navy.css">
+<style>
+/* ───────── 可调参数 ───────── */
+:root {
+  --nav: 74px;              /* 左轨宽度 */
+  --col: 34px;              /* 竖排栏距 */
+  --plate-min: 100svh;      /* 单板最小高度 */
+  --mid-offset: -48%;       /* 中线观察者的上下收边 */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--surface-sunken); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 16px/1.9 var(--font-body);
+  background-color: var(--surface);
+  background-image: radial-gradient(130% 80% at 50% 0%, var(--surface-raised) 0%, transparent 62%);
+  overflow-x: hidden;
+}
+::selection { background: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 2px solid var(--accent-hot); outline-offset: 3px; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ───────── 左轨导航 ───────── */
+.stems {
+  position: fixed; z-index: 30; left: 0; top: 0; bottom: 0;
+  width: var(--nav);
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  padding-left: 22px; pointer-events: none;
+}
+.stems ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.stems a {
+  pointer-events: auto; position: relative;
+  display: flex; align-items: center; gap: 12px;
+  padding: 5px 4px; color: var(--ink-muted);
+  text-decoration: none; font-size: 15px; line-height: 1; transition: color .25s;
+}
+.stems a span { position: relative; width: 18px; text-align: center; }
+.stems a i {
+  font-style: normal; font-size: 12.5px; letter-spacing: .12em; white-space: nowrap;
+  color: var(--ink-muted); opacity: 0; transform: translateX(-6px);
+  transition: opacity .25s, transform .25s;
+}
+.stems:hover a i, .stems a:focus-visible i { opacity: 1; transform: none; }
+.stems a:hover, .stems a.on { color: var(--accent-hot); }
+.stems a.on span::before {
+  content: ""; position: absolute; left: -14px; top: 50%;
+  width: 10px; height: 2px; background: var(--accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.stems .fps {
+  position: absolute; left: 22px; bottom: 22px; margin: 0;
+  font-size: 12px; color: var(--ink-muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.stems .fps b {
+  font-weight: 400; color: var(--ink); display: inline-block;
+  min-width: 2ch; text-align: right; font-family: var(--font-mono);
+}
+
+/* ───────── 右上遥测条 ───────── */
+.hud {
+  position: fixed; z-index: 40; right: 16px; top: 10px;
+  display: flex; align-items: baseline; gap: 16px;
+  margin: 0; padding: 7px 12px;
+  font: 12px/1.4 var(--font-mono); color: var(--ink-muted);
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.hud div { display: flex; gap: 6px; align-items: baseline; }
+.hud dt { letter-spacing: .06em; }
+.hud dd { margin: 0; color: var(--ink); white-space: nowrap; }
+.hud .hot { color: var(--accent-hot); }
+
+/* ───────── 单板与画框 ───────── */
+.plate {
+  position: relative;
+  min-height: calc(var(--vh, 1vh) * 100);
+  min-height: var(--plate-min, 100svh);
+  display: flex; align-items: center;
+  padding: 5vh 4vw 5vh calc(var(--nav) + 2.5vw);
+}
+.frame {
+  position: relative; flex: 1; max-width: 1520px; margin: 0 auto;
+  height: min(88vh, 980px); min-height: 600px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 11px;
+  border: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.frame::before {
+  content: ""; position: absolute; inset: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  pointer-events: none;
+}
+
+/* ───────── 占位展台 ───────── */
+.stage { grid-area: 1 / 1 / 2 / 2; position: relative; min-height: 0; overflow: hidden; }
+.specimen {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(72% 88% at var(--gx, 30%) var(--gy, 42%),
+      color-mix(in oklab, var(--accent) 46%, transparent), transparent 72%),
+    radial-gradient(66% 78% at var(--hx, 72%) var(--hy, 66%),
+      color-mix(in oklab, var(--warn) 30%, transparent), transparent 72%),
+    linear-gradient(158deg, var(--surface-raised), var(--surface-sunken) 52%, var(--surface-raised));
+}
+.specimen::before {
+  content: ""; position: absolute; inset: 11%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg,
+    transparent 0 13deg,
+    color-mix(in srgb, var(--accent) 42%, transparent) 13deg 13.7deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 38%, var(--ink) 39% 66%, transparent 67%);
+  mask: radial-gradient(circle, transparent 0 38%, var(--ink) 39% 66%, transparent 67%);
+  animation: spin 46s linear infinite;
+  animation-play-state: paused;
+}
+.specimen::after {
+  content: ""; position: absolute; inset: -28%;
+  background: conic-gradient(from 0deg at 50% 50%,
+    transparent 0 16%,
+    color-mix(in srgb, var(--accent-hot) 13%, transparent) 30%,
+    transparent 44% 66%,
+    color-mix(in srgb, var(--accent) 11%, transparent) 82%,
+    transparent 100%);
+  transform: rotate(calc(var(--phase, 0) * 1deg));
+  will-change: transform;
+}
+.plate.is-live .specimen::before { animation-play-state: running; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 每板换几何，不换色板 */
+.plate[data-variant="2"] .specimen { --gx: 68%; --gy: 30%; --hx: 26%; --hy: 72%; }
+.plate[data-variant="3"] .specimen { --gx: 48%; --gy: 62%; --hx: 76%; --hy: 28%; }
+.plate[data-variant="4"] .specimen { --gx: 22%; --gy: 34%; --hx: 62%; --hy: 70%; }
+.plate[data-variant="5"] .specimen { --gx: 58%; --gy: 24%; --hx: 34%; --hy: 66%; }
+
+.ready, .stage-tag {
+  position: absolute; z-index: 2; font: 12px/1.4 var(--font-mono);
+  color: var(--ink-muted); letter-spacing: .06em;
+}
+.ready { left: 14px; top: 12px; }
+.ready::before { content: "○ "; color: var(--ink-faint); }
+.plate.is-ready .ready { color: var(--accent-hot); }
+.plate.is-ready .ready::before { content: "● "; color: var(--accent); }
+.stage-tag { left: 14px; bottom: 12px; }
+.fail {
+  position: absolute; z-index: 3; inset: 0;
+  display: grid; place-items: center; padding: 2em; text-align: center;
+  color: var(--ink-muted); background: color-mix(in srgb, var(--surface-sunken) 88%, transparent);
+}
+.plate.is-off .specimen { opacity: .35; }
+
+/* ───────── 竖排说明 ───────── */
+.leaf {
+  grid-area: 1 / 2 / 3 / 3; position: relative;
+  writing-mode: vertical-rl;
+  margin-left: 14px; padding: 30px 26px 30px 22px;
+  border-left: 1px solid var(--rule);
+}
+.leaf-head {
+  display: flex; align-items: center; gap: 16px;
+  margin: 0; margin-block-end: 18px; font-weight: 400;
+}
+.leaf-head .stem { font-weight: 400; font-size: 15px; color: var(--accent); letter-spacing: 0; }
+.leaf-head .zx {
+  font: 400 clamp(72px, 9.5vh, 112px)/1 var(--font-display);
+  color: var(--accent); text-shadow: 0 2px 0 color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+}
+.leaf-head .name { font-size: 21px; letter-spacing: .38em; color: var(--ink); }
+.leaf-text {
+  inline-size: min(100%, 23em);
+  font-size: 16px; line-height: var(--col);
+  border-right: 1px solid var(--rule);
+  background-image: repeating-linear-gradient(to left,
+    transparent 0 calc(var(--col) - 1px),
+    var(--rule) calc(var(--col) - 1px) var(--col));
+  text-align: justify; hanging-punctuation: allow-end;
+}
+.leaf-text p { margin: 0; text-indent: 2em; }
+.leaf-text p + p { margin-block-start: 0; }
+.plate.is-brief .leaf-text .more { display: none; }
+
+/* ───────── 控件行 ───────── */
+.ctrl {
+  grid-area: 2 / 1 / 3 / 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  padding: 14px 2px 0;
+}
+.btn {
+  appearance: none; background: transparent; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: var(--r);
+  padding: 7px 13px 8px; font-size: 14px; line-height: 1.2;
+  letter-spacing: .1em; cursor: pointer; white-space: nowrap;
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.seg { display: inline-flex; flex-wrap: wrap; row-gap: 6px; }
+.seg .btn + .btn { margin-left: -1px; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
+.seg .btn:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
+.check input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; }
+.tele {
+  margin: 0 0 0 auto; display: flex; gap: 6px 18px; flex-wrap: wrap;
+  justify-content: flex-end; font-size: 13px; color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tele div { display: flex; gap: 7px; align-items: baseline; }
+.tele dt { letter-spacing: .06em; }
+.tele dd { margin: 0; color: var(--ink); white-space: nowrap; font-family: var(--font-mono); min-width: 2ch; }
+
+/* ───────── 小屏：横排 + 隐藏左轨 ───────── */
+@media (max-width: 920px) {
+  :root { --nav: 0px; }
+  .stems { display: none; }
+  .hud { left: 12px; right: 12px; gap: 10px; flex-wrap: wrap; }
+  .plate { display: block; min-height: 0; padding: 64px 12px 28px; }
+  .frame { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; padding: 9px; }
+  .leaf {
+    grid-area: 1 / 1 / 2 / 2; writing-mode: horizontal-tb;
+    margin: 0 0 10px; padding: 16px 10px 20px;
+    border-left: 0; border-bottom: 1px solid var(--rule);
+  }
+  .leaf-head { margin: 0 0 8px; gap: 14px; }
+  .leaf-head .zx { font-size: 56px; }
+  .leaf-text { inline-size: auto; background: none; border: 0; line-height: 1.9; font-size: 15.5px; }
+  .stage { grid-area: 2 / 1 / 3 / 2; height: auto; aspect-ratio: 4 / 5; max-height: 74vh; }
+  .ctrl { grid-area: 3 / 1 / 4 / 2; }
+  .tele { margin-left: 0; justify-content: flex-start; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .specimen::before { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<a class="skip vh" href="#p1">跳到第一板</a>
+
+<nav class="stems" aria-label="目录">
+  <ol>
+    <li><a href="#p1" data-key="a"><span>一</span><i>取样</i></a></li>
+    <li><a href="#p2" data-key="b"><span>二</span><i>沉淀</i></a></li>
+    <li><a href="#p3" data-key="c"><span>三</span><i>滤析</i></a></li>
+    <li><a href="#p4" data-key="d"><span>四</span><i>编目</i></a></li>
+    <li><a href="#p5" data-key="e"><span>五</span><i>对照</i></a></li>
+  </ol>
+  <output class="fps" aria-live="off"><b>60</b> 帧/秒</output>
+</nav>
+
+<dl class="hud" aria-live="off">
+  <div><dt>帧/秒</dt><dd id="hud-fps" class="hot">60</dd></div>
+  <div><dt>帧耗时</dt><dd id="hud-cost">0.00ms</dd></div>
+  <div><dt>在跑</dt><dd id="hud-live">0</dd></div>
+  <div><dt>预热</dt><dd id="hud-ready">0/5</dd></div>
+  <div><dt>跳过</dt><dd id="hud-skip">0</dd></div>
+</dl>
+
+<main>
+
+<section id="p1" class="plate" data-key="a" data-variant="1" aria-labelledby="t1">
+  <div class="frame">
+    <div class="stage">
+      <div class="specimen" aria-hidden="true"></div>
+      <span class="ready">待预热</span>
+      <span class="stage-tag">占位展品 · 纯 CSS 渐变</span>
+    </div>
+    <header class="leaf">
+      <h2 id="t1" class="leaf-head"><b class="stem">一</b><span class="zx">取</span><span class="name">取样</span></h2>
+      <div class="leaf-text">
+        <p>骨架先立版式：左轨导航、右侧竖排说明、底部控件、右上遥测。展品位置留白，接任何工厂都不必改动外壳。</p>
+        <p class="more">这一页的渐变块只负责占位，不参与调度判断。</p>
+      </div>
+    </header>
+    <div class="ctrl">
+      <button class="btn" type="button" data-run aria-pressed="true">渲染开</button>
+      <div class="seg" role="group" aria-label="说明密度">
+        <button class="btn" type="button" data-view="full" aria-pressed="true">详写</button>
+        <button class="btn" type="button" data-view="brief" aria-pressed="false">简写</button>
+      </div>
+      <dl class="tele" data-for="a">
+        <div><dt>帧</dt><dd data-t="frames">0</dd></div>
+        <div><dt>耗时</dt><dd data-t="cost">0.00ms</dd></div>
+        <div><dt>状态</dt><dd data-t="state">待机</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="p2" class="plate" data-key="b" data-variant="2" aria-labelledby="t2">
+  <div class="frame">
+    <div class="stage">
+      <div class="specimen" aria-hidden="true"></div>
+      <span class="ready">待预热</span>
+      <span class="stage-tag">占位展品 · 纯 CSS 渐变</span>
+    </div>
+    <header class="leaf">
+      <h2 id="t2" class="leaf-head"><b class="stem">二</b><span class="zx">沉</span><span class="name">沉淀</span></h2>
+      <div class="leaf-text">
+        <p>滚动离开视口，右侧的帧计数会停住。三套观察者分工：近处预热、真可见才跑帧、中线决定导航高亮。</p>
+        <p class="more">帧循环只遍历可见且就绪的板，其余直接跳过。</p>
+      </div>
+    </header>
+    <div class="ctrl">
+      <button class="btn" type="button" data-run aria-pressed="true">渲染开</button>
+      <div class="seg" role="group" aria-label="说明密度">
+        <button class="btn" type="button" data-view="full" aria-pressed="true">详写</button>
+        <button class="btn" type="button" data-view="brief" aria-pressed="false">简写</button>
+      </div>
+      <dl class="tele" data-for="b">
+        <div><dt>帧</dt><dd data-t="frames">0</dd></div>
+        <div><dt>耗时</dt><dd data-t="cost">0.00ms</dd></div>
+        <div><dt>状态</dt><dd data-t="state">待机</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="p3" class="plate" data-key="c" data-variant="3" aria-labelledby="t3">
+  <div class="frame">
+    <div class="stage">
+      <div class="specimen" aria-hidden="true"></div>
+      <span class="ready">待预热</span>
+      <span class="stage-tag">占位展品 · 纯 CSS 渐变</span>
+    </div>
+    <header class="leaf">
+      <h2 id="t3" class="leaf-head"><b class="stem">三</b><span class="zx">滤</span><span class="name">滤析</span></h2>
+      <div class="leaf-text">
+        <p>每块板的 frame 都包在 try/catch 里。一块抛错只失去自己，循环继续走。</p>
+        <p class="more">下方的异常注入被勾选后，这块板会停下，其余照常计数。</p>
+      </div>
+    </header>
+    <div class="ctrl">
+      <button class="btn" type="button" data-run aria-pressed="true">渲染开</button>
+      <div class="seg" role="group" aria-label="说明密度">
+        <button class="btn" type="button" data-view="full" aria-pressed="true">详写</button>
+        <button class="btn" type="button" data-view="brief" aria-pressed="false">简写</button>
+      </div>
+      <label class="check"><input type="checkbox" data-fault> 异常注入</label>
+      <dl class="tele" data-for="c">
+        <div><dt>帧</dt><dd data-t="frames">0</dd></div>
+        <div><dt>耗时</dt><dd data-t="cost">0.00ms</dd></div>
+        <div><dt>状态</dt><dd data-t="state">待机</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="p4" class="plate" data-key="d" data-variant="4" aria-labelledby="t4">
+  <div class="frame">
+    <div class="stage">
+      <div class="specimen" aria-hidden="true"></div>
+      <span class="ready">待预热</span>
+      <span class="stage-tag">占位展品 · 纯 CSS 渐变</span>
+    </div>
+    <header class="leaf">
+      <h2 id="t4" class="leaf-head"><b class="stem">四</b><span class="zx">编</span><span class="name">编目</span></h2>
+      <div class="leaf-text">
+        <p>右上角是采样后的遥测：帧率、单板耗时、当前在跑的板数、被跳过的板数。</p>
+        <p class="more">采样窗口 320ms，避免每帧写 DOM。</p>
+      </div>
+    </header>
+    <div class="ctrl">
+      <button class="btn" type="button" data-run aria-pressed="true">渲染开</button>
+      <div class="seg" role="group" aria-label="说明密度">
+        <button class="btn" type="button" data-view="full" aria-pressed="true">详写</button>
+        <button class="btn" type="button" data-view="brief" aria-pressed="false">简写</button>
+      </div>
+      <dl class="tele" data-for="d">
+        <div><dt>帧</dt><dd data-t="frames">0</dd></div>
+        <div><dt>耗时</dt><dd data-t="cost">0.00ms</dd></div>
+        <div><dt>状态</dt><dd data-t="state">待机</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="p5" class="plate" data-key="e" data-variant="5" aria-labelledby="t5">
+  <div class="frame">
+    <div class="stage">
+      <div class="specimen" aria-hidden="true"></div>
+      <span class="ready">待预热</span>
+      <span class="stage-tag">占位展品 · 纯 CSS 渐变</span>
+    </div>
+    <header class="leaf">
+      <h2 id="t5" class="leaf-head"><b class="stem">五</b><span class="zx">对</span><span class="name">对照</span></h2>
+      <div class="leaf-text">
+        <p>移动端用 100svh，地址栏伸缩时版面不跳。换成 100dvh 会在地址栏收起时触发重排。</p>
+        <p class="more">预初始化范围取一屏，滚到第二屏时第三块已经就绪。</p>
+      </div>
+    </header>
+    <div class="ctrl">
+      <button class="btn" type="button" data-run aria-pressed="true">渲染开</button>
+      <div class="seg" role="group" aria-label="说明密度">
+        <button class="btn" type="button" data-view="full" aria-pressed="true">详写</button>
+        <button class="btn" type="button" data-view="brief" aria-pressed="false">简写</button>
+      </div>
+      <dl class="tele" data-for="e">
+        <div><dt>帧</dt><dd data-t="frames">0</dd></div>
+        <div><dt>耗时</dt><dd data-t="cost">0.00ms</dd></div>
+        <div><dt>状态</dt><dd data-t="state">待机</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const lerp = (a, b, t) => a + (b - a) * t;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const Stats = { frames: 0, fps: 60, frameMs: 16.7, skip: 0, reflows: 0, lastT: 0, teleT: 0, dirty: false };
+const Plates = new Map();
+
+/* 登记一块板：工厂返回 init / frame / visible，互不依赖 */
+function plate(key, factory) {
+  const el = $(`.plate[data-key="${key}"]`);
+  if (!el) return;
+  Plates.set(key, {
+    key, el, factory,
+    inst: null, ready: false, failed: false, pending: false,
+    visible: false, enabled: true, cost: 0, frames: 0,
+    tele: $(`.tele[data-for="${key}"]`)
+  });
+}
+
+/* 只在真正需要时初始化，失败只影响自己 */
+async function ensure(rec) {
+  if (!rec || rec.inst || rec.failed || rec.pending) return;
+  rec.pending = true;
+  try {
+    rec.inst = rec.factory(rec);
+    if (rec.inst.init) await rec.inst.init();
+    rec.ready = true;
+    rec.el.classList.add('is-ready');
+    $('.ready', rec.el).textContent = '已就绪';
+    if (rec.visible && rec.inst.visible) rec.inst.visible(true);
+    Stats.dirty = true;
+  } catch (err) {
+    console.error('[' + rec.key + '] init', err);
+    rec.failed = true;
+    const d = document.createElement('div');
+    d.className = 'fail';
+    d.textContent = '这一板初始化失败，其余板照常。';
+    $('.stage', rec.el).appendChild(d);
+  } finally {
+    rec.pending = false;
+  }
+}
+
+/* 占位工厂：只改一个 CSS 变量，用来产生可测的每帧耗时 */
+function specimenFactory(rec) {
+  const stage = $('.stage', rec.el);
+  const fault = $('[data-fault]', rec.el);
+  let phase = 0;
+  return {
+    init() {
+      phase = Math.random() * 360;
+      stage.style.setProperty('--phase', phase.toFixed(1));
+    },
+    frame(t, dt) {
+      if (fault && fault.checked && Math.random() < 0.04) throw new Error('injected');
+      phase = (phase + dt * 7) % 360;
+      stage.style.setProperty('--phase', phase.toFixed(1));
+      rec.frames++;
+    },
+    visible(on) {
+      rec.el.classList.toggle('is-live', on);
+    }
+  };
+}
+
+['a', 'b', 'c', 'd', 'e'].forEach(k => plate(k, specimenFactory));
+
+let lastT = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const raw = (now - lastT) / 1000;
+  lastT = now;
+  if (document.hidden) return;
+
+  const dt = Math.min(Math.max(raw, 1 / 240), 1 / 20);
+  Stats.frames++;
+  Stats.fps = lerp(Stats.fps, 1 / Math.max(raw, 1 / 240), 0.06);
+  Stats.frameMs = lerp(Stats.frameMs, raw * 1000, 0.1);
+
+  let live = 0, skip = 0;
+  for (const r of Plates.values()) {
+    if (!r.visible || !r.ready || !r.enabled || REDUCED) { if (r.ready) skip++; continue; }
+    live++;
+    const t0 = performance.now();
+    try {
+      r.inst.frame(now / 1000, dt);
+    } catch (err) {
+      console.error('[' + r.key + '] frame', err);
+      r.ready = false;
+      r.failed = true;
+      r.el.classList.remove('is-ready');
+      $('.ready', r.el).textContent = '已隔离';
+      if (!$('.fail', r.el)) {
+        const d = document.createElement('div');
+        d.className = 'fail';
+        d.textContent = '这一板抛错后被隔离，循环没有停。';
+        $('.stage', r.el).appendChild(d);
+      }
+      Stats.dirty = true;
+    }
+    r.cost = lerp(r.cost, performance.now() - t0, 0.1);
+  }
+  Stats.skip = skip;
+
+  if (Stats.dirty || now - Stats.teleT > 320) {
+    Stats.dirty = false;
+    Stats.teleT = now;
+    tele(live);
+  }
+}
+
+function ms(v) { return (v < 0.01 ? '<0.01ms' : v.toFixed(2) + 'ms'); }
+
+function tele(live) {
+  $('#hud-fps').textContent = Math.round(Stats.fps);
+  $('#hud-cost').textContent = Stats.frameMs.toFixed(1) + 'ms';
+  $('#hud-live').textContent = live;
+  $('#hud-ready').textContent = $$('.plate.is-ready').length + '/' + Plates.size;
+  $('#hud-skip').textContent = Stats.skip;
+  $('.stems .fps b').textContent = Math.round(Stats.fps);
+
+  for (const r of Plates.values()) {
+    if (!r.tele) continue;
+    const f = $('[data-t="frames"]', r.tele);
+    const c = $('[data-t="cost"]', r.tele);
+    const s = $('[data-t="state"]', r.tele);
+    if (f) f.textContent = r.frames;
+    if (c) c.textContent = ms(r.cost);
+    if (s) s.textContent = !r.ready ? (r.failed ? '已隔离' : '待机')
+      : r.visible ? (r.enabled ? '运行' : '暂停') : '离屏';
+  }
+}
+
+/* 三套观察者：近处预热、真可见跑帧、中线高亮 */
+const near = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) ensure(Plates.get(e.target.dataset.key));
+}, { rootMargin: '100% 0px' });
+
+const vis = new IntersectionObserver(es => {
+  for (const e of es) {
+    const r = Plates.get(e.target.dataset.key);
+    if (!r) continue;
+    r.visible = e.isIntersecting && e.intersectionRect.height > 2;
+    if (r.visible) ensure(r);
+    if (r.inst && r.inst.visible) r.inst.visible(r.visible);
+    Stats.dirty = true;
+  }
+}, { rootMargin: '0px', threshold: [0, 0.01, 0.05] });
+
+const links = new Map($$('.stems a').map(a => [a.getAttribute('href').slice(1), a]));
+const mid = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) {
+    links.forEach(a => a.classList.remove('on'));
+    const a = links.get(e.target.id);
+    if (a) a.classList.add('on');
+  }
+}, { rootMargin: getMidMargin() });
+
+function getMidMargin() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--mid-offset').trim() || '-48%';
+  return v + ' 0px ' + v + ' 0px';
+}
+
+for (const r of Plates.values()) { near.observe(r.el); vis.observe(r.el); }
+$$('.plate').forEach(p => mid.observe(p));
+
+/* 控件：启停与说明密度 */
+document.addEventListener('click', e => {
+  const run = e.target.closest('[data-run]');
+  if (run) {
+    const rec = Plates.get(run.closest('.plate').dataset.key);
+    if (!rec) return;
+    rec.enabled = !rec.enabled;
+    run.setAttribute('aria-pressed', String(rec.enabled));
+    run.textContent = rec.enabled ? '渲染开' : '渲染关';
+    run.closest('.plate').classList.toggle('is-off', !rec.enabled);
+    Stats.dirty = true;
+    return;
+  }
+  const view = e.target.closest('[data-view]');
+  if (view) {
+    const p = view.closest('.plate');
+    const brief = view.dataset.view === 'brief';
+    p.classList.toggle('is-brief', brief);
+    $$('[data-view]', p).forEach(b => b.setAttribute('aria-pressed', String((b.dataset.view === 'brief') === brief)));
+    Stats.dirty = true;
+  }
+});
+
+/* 视口单位兜底：重排按 150ms 合并 */
+let resizeTimer = 0;
+function setVh() {
+  document.documentElement.style.setProperty('--vh', (innerHeight * 0.01) + 'px');
+}
+setVh();
+addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    setVh();
+    Stats.reflows++;
+    Stats.dirty = true;
+    for (const r of Plates.values()) if (r.inst && r.inst.resize) r.inst.resize();
+  }, 150);
+}, { passive: true });
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) lastT = performance.now();
+});
+
+requestAnimationFrame(t => { lastT = t; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

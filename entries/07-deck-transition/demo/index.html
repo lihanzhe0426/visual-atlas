@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>转场实验台 · Deck Transition Lab</title>
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<style>
+/* ==========================================================================
+   07-deck-transition / demo
+   行为观察自 sources/originals/the-last-boring-slide.html：
+   演讲者 UI L12-26、#stage/#ui 骨架 L28-29、后期 uniform L4329。
+   八种转场为重新实现的视觉等价，不是原件逐帧还原。
+   ========================================================================== */
+
+:root {
+  /* 可调参数 */
+  --dur: 900ms;                  /* 单次转场时长 */
+  --beat-dur: 4200ms;            /* 每个节拍的默认时长 */
+  --thumb-min: 260px;            /* 总览缩略图的最小列宽，原件 L15 */
+
+  --ease-fade: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-wash: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-tear: cubic-bezier(0.7, 0, 0.3, 1);
+  --ease-slam: cubic-bezier(0.15, 0.9, 0.2, 1);
+  --ease-flaps: steps(6, end);
+  --ease-line: cubic-bezier(0.8, 0, 0.2, 1);
+  --ease-daybreak: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --grain: 0.16;
+  --vig: 0.38;
+
+  --chrome-h: 48px;
+  --notes-h: 78px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+  font: 14px/1.5 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; }
+
+/* ---- 顶栏 ---- */
+.top {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--chrome-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+  z-index: 30;
+}
+.brand { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.brand-k {
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.brand-t {
+  font: 600 13px/1 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.top-actions .readout {
+  margin-right: 8px;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.chip {
+  appearance: none;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.chip:hover { color: var(--ink); border-color: var(--ink); }
+.chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- 工作区 ---- */
+.workspace {
+  position: fixed;
+  inset: var(--chrome-h) 0 var(--notes-h) 0;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 284px;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+/* ---- 左栏：八种转场 ---- */
+.rail { min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.rail h2 {
+  margin: 0;
+  padding: 12px 0 9px;
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.rail h2 b { color: var(--accent); font-weight: 500; }
+.rail-note {
+  margin: 0 0 10px;
+  font: 400 10px/1.6 var(--font-mono);
+  color: var(--ink-faint);
+}
+.tr-list { display: grid; gap: 4px; overflow-y: auto; min-height: 0; }
+.tr-item {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.tr-item:hover { border-color: var(--rule); }
+.tr-item[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.tr-swatch {
+  position: relative;
+  display: block;
+  width: 54px;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--rule);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.tr-swatch::after { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: 0.55; }
+.sw-fade::after { opacity: 0.32; }
+.sw-wash::after { clip-path: polygon(0 0, 62% 0, 38% 100%, 0 100%); }
+.sw-fold::after { transform: scaleX(0.45); transform-origin: left; }
+.sw-tear::after { clip-path: polygon(58% 0, 70% 14%, 56% 28%, 72% 42%, 58% 56%, 74% 70%, 58% 84%, 70% 100%, 100% 100%, 100% 0); }
+.sw-slam::after { inset: 12%; opacity: 0.7; }
+.sw-flaps::after { background: repeating-linear-gradient(0deg, var(--accent) 0 3px, transparent 3px 8px); }
+.sw-line::after { left: 55%; right: auto; width: 2px; background: var(--accent); opacity: 0.9; }
+.sw-daybreak::after { background: radial-gradient(circle at 50% 100%, var(--accent) 0 38%, transparent 39%); }
+.tr-name { font: 500 11px/1.3 var(--font-mono); letter-spacing: 0.04em; color: var(--ink); display: block; }
+.tr-cn { font: 400 10px/1.3 var(--font-body); color: var(--ink-faint); display: block; }
+.tr-beats { font: 400 9px/1 var(--font-mono); color: var(--ink-faint); }
+
+/* ---- 中栏：舞台 + 节拍 ---- */
+.center { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.stage-wrap { width: min(100%, 760px); }
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+  perspective: 1400px;
+  isolation: isolate;
+}
+.stage-meta {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+  font: 500 9px/1 var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-raised);
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.scene__inner { position: absolute; inset: 0; padding: 30px 34px; }
+.scene__head {
+  display: flex;
+  justify-content: space-between;
+  font: 500 9px/1 var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.scene__title {
+  margin: 20px 0 10px;
+  max-width: 64%;
+  font: 700 clamp(24px, 3.2vw, 38px)/1.1 var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+.scene__lead { margin: 0; max-width: 46%; font: 400 12px/1.7 var(--font-body); color: var(--ink-muted); }
+.scene__no {
+  position: absolute;
+  right: 18px;
+  bottom: -22px;
+  font: 700 clamp(90px, 15vw, 160px)/1 var(--font-display);
+  color: color-mix(in srgb, var(--ink) 7%, transparent);
+  letter-spacing: -0.04em;
+}
+.scene__art { position: absolute; right: 34px; top: 112px; width: 42%; height: 50%; border: 1px solid var(--rule); }
+
+.art-bars { display: flex; align-items: flex-end; gap: 5px; padding: 12px; }
+.art-bars i { flex: 1; height: var(--h, 40%); background: var(--accent); opacity: 0.82; }
+.art-tower { display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; padding: 12px; }
+.art-tower i { height: 22%; width: var(--w, 50%); background: var(--accent); opacity: 0.7; align-self: flex-start; }
+.art-ring { display: grid; place-items: center; }
+.art-ring i { grid-area: 1 / 1; border: 1px solid var(--accent); border-radius: 50%; }
+.art-ring .r1 { width: 78%; aspect-ratio: 1; }
+.art-ring .r2 { width: 48%; aspect-ratio: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.art-loop { display: grid; place-items: center; }
+.art-loop i { grid-area: 1 / 1; border: 1px solid var(--ink-muted); }
+.art-loop .s1 { width: 82%; aspect-ratio: 1; }
+.art-loop .s2 { width: 58%; aspect-ratio: 1; border-color: var(--accent); }
+.art-loop .s3 { width: 32%; aspect-ratio: 1; background: var(--accent); border-color: var(--accent); }
+.art-dots { background-image: radial-gradient(var(--accent) 1.4px, transparent 1.5px); background-size: 16px 16px; background-position: 8px 8px; opacity: 0.8; }
+.art-stripes { background-image: repeating-linear-gradient(112deg, var(--accent) 0 2px, transparent 2px 13px); opacity: 0.75; }
+.art-cal { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(4, 1fr); gap: 3px; padding: 10px; }
+.art-cal i { border: 1px solid var(--rule); }
+.art-cal i.on { background: var(--accent); border-color: var(--accent); }
+.art-mark { display: grid; place-items: center; }
+.art-mark span { font: 700 150px/1 var(--font-display); color: var(--accent); }
+
+/* ---- 八种转场（重新实现） ---- */
+.scene.tr-fade { animation: trFade var(--dur) var(--ease-fade) both; }
+@keyframes trFade { from { opacity: 0; } to { opacity: 1; } }
+
+.scene.tr-wash { animation: trWash var(--dur) var(--ease-wash) both; }
+@keyframes trWash {
+  from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); }
+  to { clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%); }
+}
+
+.scene.tr-fold { transform-origin: left center; animation: trFold var(--dur) var(--ease-fold) both; }
+@keyframes trFold {
+  0% { transform: rotateY(-96deg); filter: brightness(0.35); box-shadow: 0 0 60px color-mix(in srgb, var(--surface) 80%, transparent); }
+  60% { filter: brightness(0.95); }
+  100% { transform: rotateY(0deg); filter: none; }
+}
+
+.scene.tr-tear {
+  animation: trTear var(--dur) var(--ease-tear) both;
+}
+@keyframes trTear {
+  0% {
+    clip-path: polygon(106% 0, 111% 12%, 104% 25%, 112% 38%, 105% 50%, 110% 62%, 103% 75%, 111% 88%, 105% 100%, 100% 100%, 100% 0);
+  }
+  100% {
+    clip-path: polygon(-6% 0, -1% 12%, -8% 25%, 0 38%, -7% 50%, -2% 62%, -9% 75%, -1% 88%, -7% 100%, 0 100%, 0 0);
+  }
+}
+
+.scene.tr-slam { animation: trSlam var(--dur) var(--ease-slam) both; }
+@keyframes trSlam {
+  0% { transform: scale(1.22); filter: brightness(2.1) contrast(1.2); }
+  38% { transform: scale(1.03); filter: brightness(1.1); }
+  100% { transform: scale(1); filter: none; }
+}
+.stage.is-slam { animation: stageShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes stageShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(1px); }
+}
+
+.scene.tr-flaps { animation: trFlaps var(--dur) var(--ease-flaps) both; }
+@keyframes trFlaps {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+.scene.tr-line { animation: trLine var(--dur) var(--ease-line) both; }
+@keyframes trLine {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.scan {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 65%, transparent);
+  z-index: 4;
+  pointer-events: none;
+}
+.scan.run { animation: scanRun var(--dur) var(--ease-line) both; }
+@keyframes scanRun { from { left: 100%; } to { left: 0; } }
+
+.scene.tr-daybreak {
+  -webkit-mask-image: radial-gradient(circle at 50% 100%, var(--ink) 0%, var(--ink) 58%, transparent 60%);
+  mask-image: radial-gradient(circle at 50% 100%, var(--ink) 0%, var(--ink) 58%, transparent 60%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 50% 100%;
+  mask-position: 50% 100%;
+  -webkit-mask-size: 0% 0%;
+  mask-size: 0% 0%;
+  animation: trDaybreak var(--dur) var(--ease-daybreak) both;
+}
+@keyframes trDaybreak {
+  from { -webkit-mask-size: 0% 0%; mask-size: 0% 0%; }
+  to { -webkit-mask-size: 240% 240%; mask-size: 240% 240%; }
+}
+
+.stage .flash {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.stage .flash.run { animation: flashRun 0.5s ease-out both; }
+@keyframes flashRun { 0% { opacity: 0; } 12% { opacity: 0.55; } 100% { opacity: 0; } }
+
+/* ---- 节拍模型 ---- */
+.beat {
+  width: min(100%, 760px);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px 16px;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+.beat-dots { display: flex; gap: 6px; }
+.beat-dots i {
+  width: 22px; height: 3px;
+  background: var(--ink-faint);
+}
+.beat-dots i.done { background: var(--ink-muted); }
+.beat-dots i.on { background: var(--accent); }
+.beat-label { font: 500 11px/1 var(--font-mono); letter-spacing: 0.06em; color: var(--ink); }
+.beat-btns { display: flex; gap: 6px; }
+.beat-bar {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.beat-bar i { display: block; width: 0; height: 100%; background: var(--accent); }
+.beat-bar i.run { animation: beatFill var(--beat-dur) linear both; }
+@keyframes beatFill { from { width: 0; } to { width: 100%; } }
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 600 11px/1 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hot); border-color: var(--accent-hot); }
+
+/* ---- 右栏：后期 uniform ---- */
+.fx { min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.fx h2 {
+  margin: 0;
+  padding: 12px 0 9px;
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.fx-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+  isolation: isolate;
+}
+.fx-scene {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 32% 34%, var(--accent) 0 17%, transparent 17.6%),
+    linear-gradient(115deg, transparent 0 52%, color-mix(in srgb, var(--ink) 16%, transparent) 52% 53%, transparent 53%),
+    linear-gradient(0deg, color-mix(in srgb, var(--ink) 10%, transparent) 0 38%, transparent 38%);
+  filter: contrast(1.12) saturate(1.18);
+}
+.fx-scene::after {
+  content: "";
+  position: absolute;
+  left: 12%; bottom: 14%;
+  width: 46%; height: 22%;
+  background: var(--ink);
+  opacity: 0.82;
+}
+.fx-grain, .fx-vig { position: absolute; inset: 0; pointer-events: none; }
+.fx-grain { mix-blend-mode: overlay; opacity: var(--grain); }
+.fx-grain svg { width: 100%; height: 100%; display: block; }
+.fx-vig {
+  background: radial-gradient(ellipse at center, transparent 42%, color-mix(in srgb, var(--surface) 92%, transparent) 100%);
+  opacity: var(--vig);
+}
+.fx-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.fx-row label { font: 500 9px/1 var(--font-mono); letter-spacing: 0.08em; color: var(--ink-muted); }
+.fx-row output { text-align: right; font: 500 10px/1 var(--font-mono); color: var(--ink); }
+input[type="range"] {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--ink-faint); }
+input[type="range"]::-moz-range-track { height: 2px; background: var(--ink-faint); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px; height: 16px;
+  margin-top: -7px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+input[type="range"]::-moz-range-thumb { width: 8px; height: 16px; background: var(--accent); border: 0; border-radius: 0; }
+
+.uni {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+  font: 400 9px/1.7 var(--font-mono);
+  color: var(--ink-faint);
+}
+.uni span { display: flex; justify-content: space-between; gap: 6px; }
+.uni b { font-weight: 400; color: var(--ink-muted); }
+.uni-note { margin: 8px 0 0; font: 400 9px/1.6 var(--font-mono); color: var(--ink-faint); }
+
+/* ---- 演讲者备注 ---- */
+.notes {
+  position: fixed;
+  inset: auto 0 0 0;
+  min-height: var(--notes-h);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 32px;
+  align-items: start;
+  padding: 14px 20px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-top: 1px solid var(--rule);
+  z-index: 20;
+}
+.notes.off { display: none; }
+.notes p { margin: 0; max-width: 78ch; font: 400 12px/1.65 var(--font-body); color: var(--ink-muted); }
+.notes .meta { font: 500 10px/1.6 var(--font-mono); color: var(--ink-faint); text-align: right; white-space: nowrap; }
+
+/* ---- 总览（原件 L15-19 的网格） ---- */
+.over {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: auto;
+  padding: 40px;
+  background: var(--surface);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--thumb-min), 100%), 1fr));
+  gap: 22px;
+  align-content: start;
+}
+.over[hidden] { display: none; }
+.over-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.over-head b { font: 600 12px/1 var(--font-mono); letter-spacing: 0.18em; text-transform: uppercase; }
+.over-head span { font: 400 10px/1 var(--font-mono); color: var(--ink-faint); }
+.over .card {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  gap: 8px;
+}
+.over .th {
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--rule);
+  background: var(--surface-raised);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  display: grid;
+  place-items: center;
+  font: 700 26px/1 var(--font-display);
+  color: var(--accent);
+}
+.over button:hover .th,
+.over button:focus-visible .th,
+.over .card[aria-current="true"] .th { outline-color: var(--accent); }
+.over span { font: 500 10px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--ink-muted); }
+.over .over-close { justify-self: end; }
+
+/* ---- 帮助 ---- */
+.help {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--notes-h) + 16px);
+  z-index: 35;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 5px 20px;
+  padding: 14px 18px;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--accent);
+  font: 400 11px/1.5 var(--font-body);
+}
+.help[hidden] { display: none; }
+.help b { font-weight: 500; color: var(--ink); }
+.help span { color: var(--ink-muted); }
+
+/* ---- Toast ---- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--notes-h) + 18px);
+  transform: translateX(-50%);
+  z-index: 36;
+  padding: 8px 16px;
+  background: var(--surface-raised);
+  border: 1px solid var(--accent);
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.toast.on { animation: toastIn 1.5s ease both; }
+@keyframes toastIn {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  10%, 78% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
+
+/* ---- 加载态（原件 L23-26） ---- */
+.load {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  gap: 14px;
+  background: var(--surface);
+  color: var(--ink-muted);
+}
+.load[hidden] { display: none; }
+.load p { margin: 0; text-align: center; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0.08em; }
+.load div { width: min(320px, 70vw); height: 12px; border: 1px solid var(--rule); }
+.load i { display: block; height: 100%; width: 0; background: var(--accent); animation: loadBar 0.9s linear both; }
+@keyframes loadBar { to { width: 100%; } }
+
+/* ---- 断点 ---- */
+@media (max-width: 1120px) {
+  .workspace { grid-template-columns: 240px minmax(0, 1fr); }
+  .fx { display: none; }
+}
+@media (max-width: 760px) {
+  .workspace { grid-template-columns: 1fr; padding: 12px; }
+  .rail { display: none; }
+  .notes { grid-template-columns: 1fr; }
+  .notes .meta { text-align: left; }
+}
+
+/* ---- 动效降级 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .scene, .scan, .flash, .stage, .beat-bar i, .toast.on, .load i {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-k">VISUAL ATLAS / 07</span>
+    <span class="brand-t">转场实验台</span>
+  </div>
+  <div class="top-actions">
+    <span class="readout" id="topReadout">第 1 场景 · 节拍 1/3</span>
+    <button type="button" class="chip" id="btnNotes">备注</button>
+    <button type="button" class="chip" id="btnHelp">帮助</button>
+    <button type="button" class="chip" id="btnOver">总览</button>
+    <button type="button" class="chip" id="btnLoad">加载态</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="rail" aria-label="转场列表">
+    <h2>转场 <b>8</b></h2>
+    <p class="rail-note">点击即预览。八种都是根据行为观察重写的视觉等价，不是原件逐帧还原。</p>
+    <div class="tr-list" id="trList"></div>
+  </aside>
+
+  <section class="center" aria-label="舞台">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="scene" id="sceneA"></div>
+        <div class="scene" id="sceneB" hidden></div>
+        <div class="scan" id="scan" hidden></div>
+        <div class="flash" id="flash"></div>
+      </div>
+      <div class="stage-meta">
+        <span id="trNow">FADE</span>
+        <span>16:9 / CSS ONLY</span>
+      </div>
+    </div>
+
+    <div class="beat">
+      <div class="beat-dots" id="beatDots" aria-hidden="true"></div>
+      <div class="beat-label" id="beatLabel">第 1 场景 · 节拍 1/3</div>
+      <div class="beat-btns">
+        <button type="button" class="btn" id="btnBack">后退</button>
+        <button type="button" class="btn primary" id="btnNext">前进</button>
+      </div>
+      <div class="beat-bar" aria-hidden="true"><i id="beatFill"></i></div>
+    </div>
+  </section>
+
+  <aside class="fx" aria-label="后期参数">
+    <h2>后期 uniform</h2>
+    <div class="fx-view" aria-label="滤镜演示">
+      <div class="fx-scene"></div>
+      <div class="fx-grain" id="fxGrain">
+        <svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true">
+          <filter id="noise">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"></feTurbulence>
+            <feColorMatrix type="saturate" values="0"></feColorMatrix>
+          </filter>
+          <rect width="100%" height="100%" filter="url(#noise)"></rect>
+        </svg>
+      </div>
+      <div class="fx-vig" id="fxVig"></div>
+    </div>
+    <div class="fx-row">
+      <label for="grain">uGrain</label>
+      <input id="grain" type="range" min="0" max="60" step="1" value="16">
+      <output id="grainOut" for="grain">0.16</output>
+    </div>
+    <div class="fx-row">
+      <label for="vig">uVig</label>
+      <input id="vig" type="range" min="0" max="90" step="1" value="38">
+      <output id="vigOut" for="vig">0.38</output>
+    </div>
+    <div class="uni">
+      <span>uBloom <b>0.00</b></span><span>uTone <b>agx</b></span>
+      <span>uGrain <b id="uGrain">0.16</b></span><span>uCA <b>0.00</b></span>
+      <span>uVig <b id="uVig">0.38</b></span><span>uHal <b>0.00</b></span>
+      <span>uSat <b>1.05</b></span><span>uCon <b>1.08</b></span>
+      <span>uFade <b>0.00</b></span><span>uFadeC <b>n/a</b></span>
+      <span>uLift <b>0.00</b></span><span>uGain <b>1.00</b></span>
+      <span>uExp <b>1.05</b></span>
+    </div>
+    <p class="uni-note">原件 L4329 的 13 个 uniform。这里只用 CSS filter 与两层覆盖模拟 uGrain、uVig，其余保留为读数。</p>
+  </aside>
+</div>
+
+<div class="notes" id="notes">
+  <p id="notesText"></p>
+  <div class="meta" id="notesMeta">SCENE 01 / BEAT 1</div>
+</div>
+
+<div class="over" id="over" hidden>
+  <div class="over-head">
+    <b>总览 / 8 TRANSITIONS</b>
+    <button type="button" class="chip over-close" id="btnOverClose">关闭</button>
+  </div>
+</div>
+
+<div class="help" id="help" hidden>
+  <b>Space / Right</b><span>前进一个节拍</span>
+  <b>Backspace / Left</b><span>后退一个节拍</span>
+  <b>O</b><span>总览</span>
+  <b>N</b><span>备注栏</span>
+  <b>H</b><span>本帮助</span>
+  <b>M</b><span>静音（本条目无音频）</span>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="load" id="load" hidden>
+  <p>正在准备转场实验台</p>
+  <div><i></i></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---- 数据：八个场景，每个场景 1 到 3 个节拍 ----
+     转场名与节拍模型来自原件审计：beats 13 处、dur 61 处。 */
+  var SCENES = [
+    {
+      en: "OFFICE", cn: "未来的办公室", title: "一张桌子，已经不需要人",
+      lead: "先把画面停在物件上，不解释。第三个节拍才出现人。",
+      beats: 3, enterWith: "fade", art: "bars",
+      beatsText: ["桌面、椅背、屏幕的冷光", "抽屉里没有私人物品", "最后才出现签收的人"],
+      note: "开场只做一件事：让听众先看见桌子，再意识到桌子后面没有人。节拍 3 才给结论。"
+    },
+    {
+      en: "TOWER", cn: "真正的图表", title: "塔不是比喻，是误差条",
+      lead: "每一层都要有数字。没有数字的塔只是装饰。",
+      beats: 3, enterWith: "line", art: "tower",
+      beatsText: ["先给总量", "再拆到三层", "最后标出置信区间"],
+      note: "图表页的说服力来自误差条，不来自高度。节拍 2 拆层，节拍 3 才补区间。"
+    },
+    {
+      en: "BOAT", cn: "锚", title: "锚点只有一个",
+      lead: "两个锚点等于没有锚点。",
+      beats: 2, enterWith: "fold", art: "ring",
+      beatsText: ["先画锚", "再删掉第二个"],
+      note: "这页只留一个判断：锚点必须唯一。折叠转场让新旧两页短暂同时存在。"
+    },
+    {
+      en: "LOOP", cn: "循环", title: "回到起点，但不是原地",
+      lead: "循环要有增量，否则只是重复。",
+      beats: 3, enterWith: "wash", art: "loop",
+      beatsText: ["第一圈：发现问题", "第二圈：缩小范围", "第三圈：留下记录"],
+      note: "用三圈讲同一件事的三次收敛。洗刷转场把上一页推向左侧，保留一点残影。"
+    },
+    {
+      en: "SWARM", cn: "一群它们", title: "个体没有名字，群体有",
+      lead: "先给密度，再给边界。",
+      beats: 3, enterWith: "tear", art: "dots",
+      beatsText: ["先看数量", "再看分布", "最后看边界"],
+      note: "密度图不要配个体故事。撕裂转场用来强调边界被划开的那一下。"
+    },
+    {
+      en: "DOMINOES", cn: "三十步", title: "每一步都要能被推翻",
+      lead: "流程越长，越需要在中途留检查点。",
+      beats: 3, enterWith: "slam", art: "stripes",
+      beatsText: ["第一步", "第十步", "第三十步"],
+      note: "三十步不逐个讲。只讲起点、中点、终点，其余用斜纹暗示密度。"
+    },
+    {
+      en: "CALENDAR", cn: "2027", title: "时间表不是承诺",
+      lead: "格子越满，越要看空的那几格。",
+      beats: 2, enterWith: "flaps", art: "cal",
+      beatsText: ["先填满", "再留白"],
+      note: "日历页的价值在空格。翻板转场按行揭开，像翻一叠纸。"
+    },
+    {
+      en: "QUESTIONS", cn: "还有问题吗", title: "问题留在最后一页",
+      lead: "不要用「谢谢」结束。用一个具体的问题。",
+      beats: 1, enterWith: "daybreak", art: "mark",
+      beatsText: ["把问题抛回去"],
+      note: "收尾只需要一个问题。破晓转场从底部推开，给下一页留出口。"
+    }
+  ];
+
+  var TR_CN = {
+    fade: "淡入", wash: "洗刷", fold: "折叠", tear: "撕裂",
+    slam: "重砸", flaps: "翻板", line: "扫描线", daybreak: "破晓"
+  };
+  var TR_ORDER = ["fade", "wash", "fold", "tear", "slam", "flaps", "line", "daybreak"];
+
+  var state = { si: 0, bi: 0, busy: false };
+  var currentTr = SCENES[0].enterWith;
+
+  var el = {
+    stage: document.getElementById("stage"),
+    a: document.getElementById("sceneA"),
+    b: document.getElementById("sceneB"),
+    scan: document.getElementById("scan"),
+    flash: document.getElementById("flash"),
+    trList: document.getElementById("trList"),
+    trNow: document.getElementById("trNow"),
+    beatDots: document.getElementById("beatDots"),
+    beatLabel: document.getElementById("beatLabel"),
+    beatFill: document.getElementById("beatFill"),
+    topReadout: document.getElementById("topReadout"),
+    notes: document.getElementById("notes"),
+    notesText: document.getElementById("notesText"),
+    notesMeta: document.getElementById("notesMeta"),
+    over: document.getElementById("over"),
+    help: document.getElementById("help"),
+    toast: document.getElementById("toast"),
+    load: document.getElementById("load")
+  };
+
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+  function artHTML(kind) {
+    var i, out = "";
+    if (kind === "bars") {
+      var hs = [42, 68, 34, 86, 58, 74];
+      for (i = 0; i < hs.length; i++) {
+        out += '<i style="--h:' + hs[i] + '%"></i>';
+      }
+    } else if (kind === "tower") {
+      var ws = [88, 70, 54, 38, 24];
+      for (i = 0; i < ws.length; i++) {
+        out += '<i style="--w:' + ws[i] + '%"></i>';
+      }
+    } else if (kind === "ring") {
+      out = '<i class="r1"></i><i class="r2"></i>';
+    } else if (kind === "loop") {
+      out = '<i class="s1"></i><i class="s2"></i><i class="s3"></i>';
+    } else if (kind === "cal") {
+      for (i = 0; i < 28; i++) {
+        out += '<i class="' + (i % 6 === 0 || i === 13 ? "on" : "") + '"></i>';
+      }
+    } else if (kind === "mark") {
+      out = '<span>?</span>';
+    }
+    return out;
+  }
+
+  function sceneHTML(idx) {
+    var s = SCENES[idx];
+    return '<div class="scene__inner">' +
+      '<div class="scene__head"><span>SCENE ' + pad(idx + 1) + ' / ' + s.en + '</span><span>' + s.beats + ' BEATS</span></div>' +
+      '<h1 class="scene__title">' + s.title + '</h1>' +
+      '<p class="scene__lead">' + s.lead + '</p>' +
+      '<div class="scene__art art-' + s.art + '">' + artHTML(s.art) + '</div>' +
+      '<span class="scene__no">' + pad(idx + 1) + '</span>' +
+      '</div>';
+  }
+
+  /* ---- 左侧转场列表 ---- */
+  var TR_BEATS = SCENES.reduce(function (acc, s) {
+    if (!acc[s.enterWith]) { acc[s.enterWith] = s.beats; }
+    return acc;
+  }, {});
+
+  TR_ORDER.forEach(function (name) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tr-item";
+    btn.dataset.tr = name;
+    btn.setAttribute("aria-pressed", "false");
+    btn.innerHTML =
+      '<span class="tr-swatch sw-' + name + '"></span>' +
+      '<span><span class="tr-name">' + name + '</span><span class="tr-cn">' + TR_CN[name] + '</span></span>' +
+      '<span class="tr-beats">' + (TR_BEATS[name] || 3) + '</span>';
+    btn.addEventListener("click", function () {
+      if (state.busy) { return; }
+      var next = (state.si + 1) % SCENES.length;
+      state.si = next;
+      state.bi = 0;
+      render();
+      playTransition(name, next);
+      toast(name + " / " + TR_CN[name]);
+    });
+    el.trList.appendChild(btn);
+  });
+
+  function syncRail() {
+    Array.prototype.forEach.call(el.trList.children, function (btn) {
+      btn.setAttribute("aria-pressed", btn.dataset.tr === currentTr ? "true" : "false");
+    });
+  }
+
+  /* ---- 转场播放 ----
+     sceneA 是基底，sceneB 载入目标页后播放一段 CSS 动画，
+     动画结束把内容提交给 sceneA，再隐藏 sceneB。 */
+  function playTransition(name, targetIdx) {
+    currentTr = name;
+    el.trNow.textContent = name.toUpperCase();
+    syncRail();
+
+    el.b.innerHTML = sceneHTML(targetIdx);
+    el.b.hidden = false;
+    el.b.className = "scene";
+    void el.b.offsetWidth;
+
+    state.busy = true;
+    el.b.classList.add("tr-" + name);
+
+    if (name === "line") {
+      el.scan.hidden = false;
+      el.scan.classList.remove("run");
+      void el.scan.offsetWidth;
+      el.scan.classList.add("run");
+    }
+    if (name === "slam") {
+      el.stage.classList.remove("is-slam");
+      el.flash.classList.remove("run");
+      void el.stage.offsetWidth;
+      el.stage.classList.add("is-slam");
+      el.flash.classList.add("run");
+    }
+
+    var done = false;
+    function finish() {
+      if (done) { return; }
+      done = true;
+      el.a.innerHTML = el.b.innerHTML;
+      el.a.dataset.scene = String(targetIdx);
+      el.b.hidden = true;
+      el.b.className = "scene";
+      el.scan.hidden = true;
+      el.scan.classList.remove("run");
+      el.stage.classList.remove("is-slam");
+      el.flash.classList.remove("run");
+      state.busy = false;
+    }
+    el.b.addEventListener("animationend", finish, { once: true });
+    window.setTimeout(finish, 1600);
+  }
+
+  /* ---- 节拍与场景是两级状态：先动 beat，beat 用尽才换场景 ---- */
+  function render() {
+    var s = SCENES[state.si];
+    var label = "第 " + (state.si + 1) + " 场景 · 节拍 " + (state.bi + 1) + "/" + s.beats;
+    el.beatLabel.textContent = label;
+    el.topReadout.textContent = label;
+
+    el.beatDots.innerHTML = "";
+    for (var i = 0; i < s.beats; i++) {
+      var d = document.createElement("i");
+      if (i < state.bi) { d.className = "done"; }
+      if (i === state.bi) { d.className = "on"; }
+      el.beatDots.appendChild(d);
+    }
+
+    el.notesText.textContent = s.note + " 本节拍：" + s.beatsText[state.bi] + "。";
+    el.notesMeta.textContent = "SCENE " + pad(state.si + 1) + " / BEAT " + (state.bi + 1) + " OF " + s.beats;
+
+    el.beatFill.classList.remove("run");
+    void el.beatFill.offsetWidth;
+    el.beatFill.classList.add("run");
+  }
+
+  function next() {
+    if (state.busy) { return; }
+    var s = SCENES[state.si];
+    if (state.bi < s.beats - 1) {
+      state.bi += 1;
+      render();
+      toast("节拍 " + (state.bi + 1) + "/" + s.beats);
+      return;
+    }
+    var target = (state.si + 1) % SCENES.length;
+    var withTr = SCENES[target].enterWith;
+    state.si = target;
+    state.bi = 0;
+    render();
+    playTransition(withTr, target);
+  }
+
+  function back() {
+    if (state.busy) { return; }
+    if (state.bi > 0) {
+      state.bi -= 1;
+      render();
+      toast("节拍 " + (state.bi + 1) + "/" + SCENES[state.si].beats);
+      return;
+    }
+    var target = (state.si - 1 + SCENES.length) % SCENES.length;
+    state.si = target;
+    state.bi = SCENES[target].beats - 1;
+    render();
+    playTransition(SCENES[target].enterWith, target);
+  }
+
+  /* ---- 总览 ---- */
+  function buildOver() {
+    SCENES.forEach(function (s, i) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card";
+      btn.innerHTML = '<span class="th">' + pad(i + 1) + '</span><span>' + s.en + ' / ' + TR_CN[s.enterWith] + ' / ' + s.beats + ' 节拍</span>';
+      btn.addEventListener("click", function () {
+        closeOver();
+        if (state.busy) { return; }
+        state.si = i;
+        state.bi = 0;
+        render();
+        playTransition(s.enterWith, i);
+      });
+      el.over.appendChild(btn);
+    });
+  }
+  function openOver() { el.over.hidden = false; el.over.setAttribute("data-open", "true"); }
+  function closeOver() { el.over.hidden = true; el.over.removeAttribute("data-open"); }
+
+  /* ---- Toast ---- */
+  var toastTimer = 0;
+  function toast(text) {
+    el.toast.textContent = text;
+    el.toast.classList.remove("on");
+    void el.toast.offsetWidth;
+    el.toast.classList.add("on");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { el.toast.classList.remove("on"); }, 1600);
+  }
+
+  /* ---- 后期滑杆 ---- */
+  var grain = document.getElementById("grain");
+  var vig = document.getElementById("vig");
+  function syncFX() {
+    var g = Number(grain.value) / 100;
+    var v = Number(vig.value) / 100;
+    document.documentElement.style.setProperty("--grain", g.toFixed(2));
+    document.documentElement.style.setProperty("--vig", v.toFixed(2));
+    document.getElementById("grainOut").textContent = g.toFixed(2);
+    document.getElementById("vigOut").textContent = v.toFixed(2);
+    document.getElementById("uGrain").textContent = g.toFixed(2);
+    document.getElementById("uVig").textContent = v.toFixed(2);
+  }
+  grain.addEventListener("input", syncFX);
+  vig.addEventListener("input", syncFX);
+
+  /* ---- 按钮与键盘 ---- */
+  document.getElementById("btnNext").addEventListener("click", next);
+  document.getElementById("btnBack").addEventListener("click", back);
+  document.getElementById("btnHelp").addEventListener("click", function () { el.help.hidden = !el.help.hidden; });
+  document.getElementById("btnNotes").addEventListener("click", function () {
+    el.notes.classList.toggle("off");
+  });
+  document.getElementById("btnOver").addEventListener("click", openOver);
+  document.getElementById("btnOverClose").addEventListener("click", closeOver);
+  document.getElementById("btnLoad").addEventListener("click", function () {
+    el.load.hidden = false;
+    window.setTimeout(function () { el.load.hidden = true; }, 1100);
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") {
+      e.preventDefault();
+      next();
+    } else if (e.key === "Backspace" || e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      back();
+    } else if (e.key === "o" || e.key === "O") {
+      if (el.over.hidden) { openOver(); } else { closeOver(); }
+    } else if (e.key === "h" || e.key === "H") {
+      el.help.hidden = !el.help.hidden;
+    } else if (e.key === "n" || e.key === "N") {
+      el.notes.classList.toggle("off");
+    } else if (e.key === "Escape") {
+      closeOver();
+    }
+  });
+
+  /* ---- 初始化 ---- */
+  buildOver();
+  el.a.innerHTML = sceneHTML(0);
+  el.a.dataset.scene = "0";
+  syncRail();
+  syncFX();
+  render();
+})();
+</script>
+</body>
+</html>

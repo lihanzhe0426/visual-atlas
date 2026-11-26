@@ -20,3 +20,6 @@ deck/build/out/
 *.pptx
 .tmp-shots/
 .tmp-chrome/
+.tmp-chrome-*/
+.tmp-shots/
+.tmp-chrome/

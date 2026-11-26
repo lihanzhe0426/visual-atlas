@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0.0",
+  "id": "01-scroll-camera",
+  "title": "滚动驱动的折线镜头跟随",
+  "one_liner": "讲一条推进曲线时，静态图只给出首尾两个点；滚动到中段，注意力跟着焦点走，弯折才被看见。",
+  "kind": "effect",
+  "depth": "deep",
+  "tags": {
+    "technique": [
+      "scroll-pin",
+      "camera-follow",
+      "svg-path-draw",
+      "stagger"
+    ],
+    "medium": [
+      "svg",
+      "css",
+      "no-dependency"
+    ],
+    "use_case": [
+      "时间线推进",
+      "方法论流程讲解",
+      "长页叙事"
+    ],
+    "visual_style": [
+      "diagrammatic",
+      "editorial"
+    ]
+  },
+  "when_to_use": [
+    "长页里只有一张折线或推进图，讲解顺序与数据顺序一致",
+    "投影或录屏环境，观众不操作页面，滚动位置由讲者控制",
+    "需要强调中间节点的转折，而不是只给首尾结论"
+  ],
+  "when_not_to_use": [
+    "页面已经有多段滚动动效，再叠一层会让位置感混乱",
+    "需要并排比较两条以上曲线，单焦点镜头会把另一条挤出画面",
+    "观众可能直接跳到页底，pin 区间被跨过时只剩终帧"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 61,
+    "runtime_kb": 25,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "能跑 Chrome 90 的桌面与移动设备；依赖 SVGGeometryElement.getPointAtLength"
+  },
+  "source": {
+    "origin": "remote",
+    "ref": "S01",
+    "author": "creativeocean",
+    "note": "CodePen Scroll Graph，https://codepen.io/creativeocean/pen/jEVVvOr，2026-11-26 访问；本条目为原生重写"
+  },
+  "params": [
+    {
+      "name": "pinVh",
+      "type": "number",
+      "default": 300,
+      "range": "180-400",
+      "effect": "pin 区间高度，单位 vh。越长镜头推进越慢，太短则描边与缩放挤在一起"
+    },
+    {
+      "name": "startScale",
+      "type": "number",
+      "default": 2.0,
+      "range": "1.4-3.0",
+      "effect": "进入区间时的放大倍数。越大起始视野越窄，越像贴着第一个节点"
+    },
+    {
+      "name": "endScale",
+      "type": "number",
+      "default": 0.4,
+      "range": "0.3-0.8",
+      "effect": "收尾时的缩放。小于 0.35 时整图缩得太小，标签即使反补也会挤在一起"
+    },
+    {
+      "name": "ease",
+      "type": "string",
+      "default": "expo.inOut",
+      "range": "expo.inOut | cubic.inOut | linear",
+      "effect": "镜头缩放与描边的缓动。expo 在两端停留更久，中间推进更快"
+    },
+    {
+      "name": "drawUniform",
+      "type": "boolean",
+      "default": false,
+      "range": "true | false",
+      "effect": "描边是否匀速。false 时用同一缓动，笔头与镜头同步；true 时线性推进"
+    },
+    {
+      "name": "stagger",
+      "type": "number",
+      "default": 0.06,
+      "range": "0.02-0.12",
+      "effect": "圆点弹出的间隔，单位是进度值而不是秒。超过 0.1 时后面的点要等很久才出现"
+    },
+    {
+      "name": "focusRadius",
+      "type": "number",
+      "default": 12,
+      "range": "5-16",
+      "effect": "焦点圆环半径。缩放时会按 1/s 反补，屏幕上看起来大小不变"
+    }
+  ],
+  "pitfalls": [
+    "sticky 的任意祖先带 overflow: hidden 或 auto 都会让 pin 失效，症状是整段滚过时图直接滑走，而不是停在视口里",
+    "反向平移必须作用在 <g> 上。对 <svg> 本体做 translate 会被 viewBox 与视口裁掉，边缘出现空带",
+    "scroll-behavior: smooth 与 rAF 插值同时存在时，程序化滚动会与插值抢位置，画面滞后半拍",
+    "iOS 地址栏收起会触发 resize，pin 区间高度随之变化；不防抖重算 progress，中段会突然跳到 1",
+    "getPointAtLength 的参数是弧长比例，不是数据点的 x 比例。按 i/(n-1) 取点会让焦点圆与圆点错位，需要先采样求最近弧长",
+    "组缩放会同时放大线宽、圆点半径与字号；不按 1/s 反补，收尾时标签会缩成不可读的小字"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "画面由滚动位置决定，导出静态帧只能保留一个进度",
+      "缩放与反向平移叠加在 transform 上，PPTX 没有等价的镜头属性",
+      "描边进度依赖 stroke-dashoffset 的实时计算，无法用形状属性复现"
+    ],
+    "fallback": "截四张关键帧做四页递进"
+  },
+  "variants": [
+    {
+      "name": "只竖向推进",
+      "note": "关掉缩放与锚点漂移，只保留描边与焦点平移。窄屏或低性能设备上更稳，代价是失去镜头景深"
+    },
+    {
+      "name": "降级静态",
+      "note": "prefers-reduced-motion 下直接落到 p=1，整图淡入、编号依次高亮。本 demo 已内置这一分支"
+    },
+    {
+      "name": "双序列对照",
+      "note": "两条路径共用同一个 pin，第二条延迟 0.1 个进度起笔，用于对照组或前后版本比较"
+    }
+  ],
+  "related": []
+}

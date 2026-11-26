@@ -1,0 +1,147 @@
+/* shell.css — 单文件纵向标本册的可复用骨架
+ *
+ * 依赖 tokens/slots.css 的槽位名，不定义任何色值。
+ * 参数（在 :root 覆盖）：
+ *   --nav        左轨宽度，默认 74px
+ *   --col        竖排栏距，默认 34px
+ *   --plate-min  单板最小高度，默认 100svh
+ *   --mid-offset 中线观察者收边，默认 -48%
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+.stems {
+  position: fixed; z-index: 30; left: 0; top: 0; bottom: 0;
+  width: var(--nav, 74px);
+  display: flex; flex-direction: column; justify-content: center;
+  align-items: flex-start; padding-left: 22px; pointer-events: none;
+}
+.stems ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.stems a {
+  pointer-events: auto; position: relative;
+  display: flex; align-items: center; gap: 12px; padding: 5px 4px;
+  color: var(--ink-muted); text-decoration: none; font-size: 15px; line-height: 1;
+  transition: color .25s;
+}
+.stems a span { position: relative; width: 18px; text-align: center; }
+.stems a i {
+  font-style: normal; font-size: 12.5px; letter-spacing: .12em; white-space: nowrap;
+  color: var(--ink-muted); opacity: 0; transform: translateX(-6px);
+  transition: opacity .25s, transform .25s;
+}
+.stems:hover a i, .stems a:focus-visible i { opacity: 1; transform: none; }
+.stems a:hover, .stems a.on { color: var(--accent-hot); }
+.stems a.on span::before {
+  content: ""; position: absolute; left: -14px; top: 50%;
+  width: 10px; height: 2px; background: var(--accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.stems .fps {
+  position: absolute; left: 22px; bottom: 22px; margin: 0;
+  font-size: 12px; color: var(--ink-muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.plate {
+  position: relative;
+  min-height: calc(var(--vh, 1vh) * 100);
+  min-height: var(--plate-min, 100svh);
+  display: flex; align-items: center;
+  padding: 5vh 4vw 5vh calc(var(--nav, 74px) + 2.5vw);
+}
+.frame {
+  position: relative; flex: 1; max-width: 1520px; margin: 0 auto;
+  height: min(88vh, 980px); min-height: 600px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 11px;
+  border: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.frame::before {
+  content: ""; position: absolute; inset: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  pointer-events: none;
+}
+.stage { grid-area: 1 / 1 / 2 / 2; position: relative; min-height: 0; overflow: hidden; }
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage .fail {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  padding: 2em; text-align: center; color: var(--ink-muted);
+}
+
+.leaf {
+  grid-area: 1 / 2 / 3 / 3; position: relative;
+  writing-mode: vertical-rl;
+  margin-left: 14px; padding: 30px 26px 30px 22px;
+  border-left: 1px solid var(--rule);
+}
+.leaf-head {
+  display: flex; align-items: center; gap: 16px;
+  margin: 0; margin-block-end: 18px; font-weight: 400;
+}
+.leaf-head .stem { font-weight: 400; font-size: 15px; color: var(--accent); letter-spacing: 0; }
+.leaf-head .zx {
+  font: 400 clamp(72px, 9.5vh, 112px)/1 var(--font-display);
+  color: var(--accent);
+  text-shadow: 0 2px 0 color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+}
+.leaf-head .name { font-size: 21px; letter-spacing: .38em; color: var(--ink); }
+.leaf-text {
+  inline-size: min(100%, 23em);
+  font-size: 16px; line-height: var(--col, 34px);
+  border-right: 1px solid var(--rule);
+  background-image: repeating-linear-gradient(to left,
+    transparent 0 calc(var(--col, 34px) - 1px),
+    var(--rule) calc(var(--col, 34px) - 1px) var(--col, 34px));
+  text-align: justify; hanging-punctuation: allow-end;
+}
+.leaf-text p { margin: 0; text-indent: 2em; }
+.leaf-text p + p { margin-block-start: 0; }
+
+.ctrl {
+  grid-area: 2 / 1 / 3 / 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  padding: 14px 2px 0;
+}
+.btn {
+  appearance: none; background: transparent; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: var(--r);
+  padding: 7px 13px 8px; font-size: 14px; line-height: 1.2;
+  letter-spacing: .1em; cursor: pointer; white-space: nowrap;
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.seg { display: inline-flex; flex-wrap: wrap; row-gap: 6px; }
+.seg .btn + .btn { margin-left: -1px; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
+.seg .btn:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.tele {
+  margin: 0 0 0 auto; display: flex; gap: 6px 18px; flex-wrap: wrap;
+  justify-content: flex-end; font-size: 13px; color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tele div { display: flex; gap: 7px; align-items: baseline; }
+.tele dt { letter-spacing: .06em; }
+.tele dd { margin: 0; color: var(--ink); white-space: nowrap; font-family: var(--font-mono); }
+
+@media (max-width: 920px) {
+  :root { --nav: 0px; }
+  .stems { display: none; }
+  .plate { display: block; min-height: 0; padding: 40px 12px 28px; }
+  .frame { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; padding: 9px; }
+  .leaf {
+    grid-area: 1 / 1 / 2 / 2; writing-mode: horizontal-tb;
+    margin: 0 0 10px; padding: 16px 10px 20px;
+    border-left: 0; border-bottom: 1px solid var(--rule);
+  }
+  .leaf-head { margin: 0 0 8px; gap: 14px; }
+  .leaf-text { inline-size: auto; background: none; border: 0; line-height: 1.9; font-size: 15.5px; }
+  .stage { grid-area: 2 / 1 / 3 / 2; height: auto; aspect-ratio: 4 / 5; max-height: 74vh; }
+  .ctrl { grid-area: 3 / 1 / 4 / 2; }
+  .tele { margin-left: 0; justify-content: flex-start; width: 100%; }
+}
