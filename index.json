@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-27T20:30:08+08:00",
+  "generated_at": "2026-11-27T21:06:29+08:00",
   "generator": "scripts/build_index.py",
   "repo": {
     "name": "visual-atlas",
@@ -8,11 +8,11 @@
   },
   "canonical": "AGENTS.md",
   "counts": {
-    "total": 19,
+    "total": 22,
     "deep": 8,
     "by_ppt": {
-      "screenshot": 14,
-      "safe": 1,
+      "screenshot": 16,
+      "safe": 2,
       "html_only": 4
     }
   },
@@ -561,6 +561,86 @@
       "source": "S05",
       "path": "entries/19-quality-tiers/",
       "demo": "entries/19-quality-tiers/demo/index.html"
+    },
+    {
+      "id": "20-mobile-degrade",
+      "title": "同一份内容的两个断点：手机上换掉版式，不删内容",
+      "one_liner": "桌面版的三栏、四列宽表、侧边目录都排得下，进 375px 后每一样都开始挤：术语断成三行，表格横向溢出，目录吃掉四分之一宽度。",
+      "kind": "layout",
+      "depth": "baseline",
+      "tech": [
+        "container-query",
+        "type-scale",
+        "safe-area",
+        "degraded-fallback"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "移动端适配"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S09",
+      "path": "entries/20-mobile-degrade/",
+      "demo": "entries/20-mobile-degrade/demo/index.html"
+    },
+    {
+      "id": "21-roadshow-layout",
+      "title": "四屏路演的密度曲线：一句话、一个证据、一个动作",
+      "one_liner": "十页都塞满，听众一页也记不住；十页都留白，又像没做完。路演需要的不是每页都满，而是一条有起伏的密度曲线。",
+      "kind": "layout",
+      "depth": "baseline",
+      "tech": [
+        "type-scale",
+        "scroll-timeline"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "封面转场",
+        "数据规模对比"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S11",
+      "path": "entries/21-roadshow-layout/",
+      "demo": "entries/21-roadshow-layout/demo/index.html"
+    },
+    {
+      "id": "22-academic-layout",
+      "title": "学术汇报版式：题项、漏斗与样本表，让每个数字都能回查",
+      "one_liner": "评审只记住了一个结论，却找不到它来自哪 412 份问卷、哪六道题；学术汇报缺的不是气势，是能让读者逐项核对的结构。",
+      "kind": "layout",
+      "depth": "baseline",
+      "tech": [
+        "type-scale",
+        "css-counter"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "方法论流程讲解",
+        "对照说明",
+        "权威引述"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "safe",
+      "integration": "copy-paste",
+      "source": "S12",
+      "path": "entries/22-academic-layout/",
+      "demo": "entries/22-academic-layout/demo/index.html"
     }
   ],
   "tag_index": {
@@ -584,10 +664,12 @@
       "05-hud-system"
     ],
     "container-query": [
-      "10-css-cabinet"
+      "10-css-cabinet",
+      "20-mobile-degrade"
     ],
     "css-counter": [
-      "10-css-cabinet"
+      "10-css-cabinet",
+      "22-academic-layout"
     ],
     "css-has": [
       "10-css-cabinet"
@@ -600,7 +682,8 @@
       "05-hud-system",
       "06-specimen-shell",
       "08-degraded-roaming",
-      "19-quality-tiers"
+      "19-quality-tiers",
+      "20-mobile-degrade"
     ],
     "dft-outline": [
       "14-dft-outline"
@@ -661,13 +744,15 @@
       "05-hud-system"
     ],
     "safe-area": [
-      "05-hud-system"
+      "05-hud-system",
+      "20-mobile-degrade"
     ],
     "scroll-pin": [
       "01-scroll-camera"
     ],
     "scroll-timeline": [
-      "10-css-cabinet"
+      "10-css-cabinet",
+      "21-roadshow-layout"
     ],
     "shader-injection": [
       "02-paper-wgsl",
@@ -691,7 +776,10 @@
     ],
     "type-scale": [
       "05-hud-system",
-      "07-deck-transition"
+      "07-deck-transition",
+      "20-mobile-degrade",
+      "21-roadshow-layout",
+      "22-academic-layout"
     ],
     "verlet-cloth": [
       "13-verlet-banner"
@@ -729,21 +817,30 @@
     ],
     "对照说明": [
       "10-css-cabinet",
-      "18-atmosphere"
+      "18-atmosphere",
+      "22-academic-layout"
     ],
     "封面转场": [
       "02-paper-wgsl",
-      "07-deck-transition"
+      "07-deck-transition",
+      "21-roadshow-layout"
+    ],
+    "数据规模对比": [
+      "21-roadshow-layout"
     ],
     "方法论流程讲解": [
       "01-scroll-camera",
       "07-deck-transition",
       "14-dft-outline",
       "15-karplus-strong",
-      "16-post-grade"
+      "16-post-grade",
+      "22-academic-layout"
     ],
     "时间线推进": [
       "01-scroll-camera"
+    ],
+    "权威引述": [
+      "22-academic-layout"
     ],
     "沉浸式展陈": [
       "02-paper-wgsl",
@@ -769,7 +866,8 @@
     ],
     "移动端适配": [
       "08-degraded-roaming",
-      "19-quality-tiers"
+      "19-quality-tiers",
+      "20-mobile-degrade"
     ],
     "长页叙事": [
       "01-scroll-camera",

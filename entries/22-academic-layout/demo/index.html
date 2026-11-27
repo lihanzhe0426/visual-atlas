@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学术汇报版式：题项、流程与样本表 · 22</title>
+<style>
+  /* 取值逐字抄自 tokens/theme-academic-light.css，本页不新增色值。 */
+  :root{
+    --surface:#ffffff; --surface-sunken:#f3f5f7;
+    --ink:#14161c; --ink-muted:#6b7280; --ink-faint:#9aa1ad;
+    --rule:rgba(20,22,28,.12);
+    --accent:#1f4e79; --accent-hot:#263870; --on-accent:#ffffff;
+    --warn:#a93226; --ok:#1e7b4f;
+    --font-display:"Times New Roman","Songti SC","SimSun","Noto Serif CJK SC",serif;
+    --font-body:var(--font-display);
+    --font-mono:ui-monospace,"Cascadia Mono","Consolas",monospace;
+    --track:.14em;
+
+    /* 可调参数 */
+    --measure:34em;          /* 正文行宽，约 34 个汉字 */
+    --fs-table:.9375rem;     /* 表格字号 15px */
+    --item-row:46px;         /* 题项行距 */
+    --quote-indent:2.25rem;  /* 引述缩进 */
+    --funnel-gap:8px;        /* 漏斗层级间距 */
+    --label-col:5.25em;      /* 左侧栏宽 */
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--surface);color:var(--ink);
+    font-family:var(--font-body);font-size:1.0625rem;line-height:1.9;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  .page{max-width:1000px;margin:0 auto;padding:0 2.5rem}
+  .num{font-variant-numeric:tabular-nums}
+  .nowrap{white-space:nowrap}
+
+  /* ---------- 刊头 ---------- */
+  .masthead{padding:3.5rem 0 2rem}
+  .run{
+    display:flex;justify-content:space-between;align-items:baseline;gap:1rem;
+    font-family:var(--font-mono);font-size:.625rem;letter-spacing:var(--track);
+    color:var(--ink-faint);text-transform:uppercase;margin:0 0 1.6rem;
+  }
+  .run b{color:var(--accent);font-weight:600}
+  h1{
+    margin:0;font-weight:500;font-size:2.5rem;line-height:1.32;
+    letter-spacing:.01em;max-width:19em;
+  }
+  .sub{
+    margin:.9rem 0 0;color:var(--ink-muted);font-size:1.0625rem;line-height:1.95;
+    max-width:calc(var(--measure) + 2em);
+  }
+  .byline{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 1.5rem;
+    margin:2rem 0 0;padding:.7rem 0 0;border-top:1px solid var(--rule);
+  }
+  .byline div{min-width:0}
+  .byline dt{
+    margin:0 0 .15rem;font-family:var(--font-mono);font-size:.5625rem;
+    letter-spacing:.18em;color:var(--ink-faint);
+  }
+  .byline dd{margin:0;font-size:.8125rem;line-height:1.7;color:var(--ink)}
+
+  /* ---------- 栏目：左侧编号 + 右侧内容 ---------- */
+  main{counter-reset:sec}
+  .band{
+    position:relative;display:grid;grid-template-columns:var(--label-col) minmax(0,1fr);
+    gap:0 2.25rem;padding:3rem 0;border-top:1px solid var(--rule);
+    counter-increment:sec;
+  }
+  .band::before{
+    content:counter(sec,decimal-leading-zero);grid-column:1;grid-row:1;
+    font-family:var(--font-mono);font-size:.6875rem;letter-spacing:.16em;
+    color:var(--accent);text-align:right;line-height:2.4;
+  }
+  .band::after{
+    content:"";position:absolute;top:0;bottom:0;width:1px;
+    left:calc(var(--label-col) + 1.125rem);background:var(--rule);
+  }
+  .band > *{grid-column:2;min-width:0}
+  h2{
+    margin:0 0 1.25rem;font-size:.75rem;font-weight:600;
+    font-family:var(--font-mono);letter-spacing:.2em;color:var(--ink-muted);
+  }
+  h3{margin:2rem 0 .6rem;font-size:1.0625rem;font-weight:600;line-height:1.6}
+  h3:first-of-type{margin-top:0}
+  p{margin:0 0 1rem}
+  .prose{max-width:var(--measure)}
+
+  /* ---------- 摘要：四行，一行一句 ---------- */
+  .abs-item{
+    display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:0 1rem;
+    padding:.62rem 0;border-top:1px solid var(--rule);
+  }
+  .abs-item:first-child{border-top:0;padding-top:0}
+  .abs-k{
+    font-family:var(--font-mono);font-size:.625rem;letter-spacing:.16em;
+    color:var(--ink-muted);padding-top:.55em;
+  }
+  .abs-item p{margin:0;font-size:1.0625rem;line-height:1.95;max-width:calc(var(--measure) + 6em)}
+  .keywords{
+    margin:1.25rem 0 0;font-size:.8125rem;line-height:1.9;color:var(--ink-muted);
+    max-width:var(--measure);
+  }
+  .keywords b{font-weight:600;color:var(--ink);letter-spacing:.06em;margin-right:.6em}
+
+  /* ---------- 表格通用 ---------- */
+  table{
+    border-collapse:collapse;width:100%;font-size:var(--fs-table);line-height:1.6;
+    border-top:1px solid var(--ink-muted);
+  }
+  caption{
+    caption-side:top;text-align:left;padding:0 0 .55rem;
+    font-size:.75rem;line-height:1.6;color:var(--ink-muted);letter-spacing:.04em;
+  }
+  caption b{font-weight:600;color:var(--ink);margin-right:.7em;letter-spacing:.1em}
+  th,td{padding:.45rem .55rem;text-align:left;vertical-align:middle;border-bottom:1px solid var(--rule)}
+  thead th{
+    font-weight:700;font-size:.8125rem;color:var(--ink);
+    border-bottom:1px solid var(--ink-muted);white-space:nowrap;
+  }
+  tbody th{font-weight:400;color:var(--ink-muted)}
+  .r{text-align:right}
+  tfoot th,tfoot td{
+    border-top:1px solid var(--ink-muted);border-bottom:1px solid var(--ink-muted);
+    font-weight:600;padding-top:.55rem;
+  }
+  .tnote{
+    margin:.7rem 0 0;font-size:.75rem;line-height:1.75;color:var(--ink-muted);max-width:40em;
+  }
+
+  /* ---------- 量表：六题五级 ---------- */
+  .scale{margin-top:1.1rem;table-layout:fixed}
+  .scale col.c-id{width:3.4rem}
+  .scale col.c-pick{width:3.4rem}
+  .scale col.c-m{width:3.6rem}
+  .scale thead th{font-size:.6875rem;font-weight:600;color:var(--ink-muted);letter-spacing:.02em}
+  .scale thead th.lv{
+    text-align:center;font-weight:400;white-space:nowrap;
+    font-size:.625rem;letter-spacing:0;
+  }
+  .scale tbody th{
+    font-family:var(--font-mono);font-size:.6875rem;letter-spacing:.08em;
+    color:var(--accent);white-space:nowrap;
+  }
+  .scale tbody td{height:var(--item-row)}
+  .scale tbody td.stem{line-height:1.65;padding-right:1rem}
+  .scale td.pick{text-align:center;padding:.2rem}
+  .scale td.pick label{display:grid;place-items:center;height:100%;cursor:pointer}
+  .scale input{position:absolute;opacity:0;width:1px;height:1px}
+  .scale .dot{
+    display:block;width:15px;height:15px;border:1px solid var(--ink-faint);background:var(--surface);
+  }
+  .scale input:checked + .dot{background:var(--accent);border-color:var(--accent)}
+  .scale input:focus-visible + .dot{outline:2px solid var(--accent-hot);outline-offset:2px}
+  .scale tr.answered td, .scale tr.answered th{background:var(--surface-sunken)}
+  .scale tbody tr:last-child td, .scale tbody tr:last-child th{border-bottom:1px solid var(--ink-muted)}
+  .live{
+    margin:.7rem 0 0;font-family:var(--font-mono);font-size:.6875rem;
+    letter-spacing:.06em;color:var(--ink-muted);
+  }
+
+  /* ---------- 漏斗：条形逐级收窄，注释另起一列 ---------- */
+  .funnel{margin:1.4rem 0 0;counter-reset:step}
+  .funnel figcaption{
+    font-size:.75rem;color:var(--ink-muted);margin-bottom:.9rem;letter-spacing:.04em;
+  }
+  .funnel figcaption b{font-weight:600;color:var(--ink);margin-right:.7em;letter-spacing:.1em}
+  .funnel ol{list-style:none;margin:0;padding:0}
+  .funnel li{
+    display:grid;grid-template-columns:minmax(0,1fr) 15.5em;gap:0 1.5rem;
+    align-items:center;margin-top:var(--funnel-gap);counter-increment:step;
+  }
+  .funnel li:first-child{margin-top:0}
+  .f-bar{
+    display:flex;align-items:baseline;gap:.7rem;width:var(--w,100%);
+    padding:.5rem .7rem;border:1px solid var(--rule);background:var(--surface-sunken);
+    min-width:0;
+  }
+  .f-bar::before{
+    content:"0" counter(step);font-family:var(--font-mono);font-size:.625rem;
+    letter-spacing:.1em;color:var(--ink-faint);flex:none;
+  }
+  .f-bar .f-name{font-size:.875rem;line-height:1.5;flex:1 1 auto;min-width:0}
+  .f-bar .f-count{
+    font-size:1.0625rem;font-weight:600;line-height:1.4;
+    font-variant-numeric:tabular-nums;flex:none;
+  }
+  .funnel li:last-child .f-bar{background:var(--surface);border-color:var(--accent)}
+  .funnel li:last-child .f-name{color:var(--accent);font-weight:600}
+  .f-note{
+    margin:0;font-size:.75rem;line-height:1.7;color:var(--ink-muted);
+  }
+  .f-note b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+
+  /* ---------- 引述 ---------- */
+  .quote{
+    margin:1.2rem 0 0;padding:.1rem 0 .1rem var(--quote-indent);
+    border-left:1px solid var(--accent);max-width:calc(var(--measure) + 1em);
+  }
+  .quote blockquote{margin:0;font-size:1rem;line-height:2.05}
+  .quote sup{font-size:.625rem;line-height:0;vertical-align:super;color:var(--accent);margin-left:.15em}
+  .quote figcaption{
+    margin-top:.5rem;font-size:.8125rem;line-height:1.75;color:var(--ink-muted);
+  }
+  .fn{
+    display:grid;grid-template-columns:1.4em minmax(0,1fr);gap:0 .5rem;
+    margin:1.4rem 0 0;padding-top:.65rem;border-top:1px solid var(--rule);
+    font-size:.8125rem;line-height:1.8;color:var(--ink-muted);max-width:calc(var(--measure) + 4em);
+  }
+  .fn span:first-child{font-family:var(--font-mono);font-size:.625rem;padding-top:.3em}
+
+  /* ---------- 讨论：主张与限定并置 ---------- */
+  .claim{padding:1.4rem 0;border-top:1px solid var(--rule)}
+  .claim:first-of-type{border-top:0;padding-top:0}
+  .claim h3{margin:0 0 .7rem;font-size:1.0625rem}
+  .claim h3 em{
+    font-style:normal;font-family:var(--font-mono);font-size:.625rem;letter-spacing:.16em;
+    color:var(--ink-faint);margin-right:.9em;font-weight:400;
+  }
+  .claim-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 2rem}
+  .claim-body{margin:0;font-size:1rem;line-height:2;max-width:var(--measure)}
+  .claim-body sup{font-size:.625rem;vertical-align:super;color:var(--accent)}
+  .limit{border-left:1px solid var(--rule);padding-left:1.1rem}
+  .limit h4{
+    margin:.35rem 0 .3rem;font-family:var(--font-mono);font-size:.5625rem;
+    letter-spacing:.18em;font-weight:600;color:var(--ink-muted);
+  }
+  .limit p{margin:0;font-size:.8125rem;line-height:1.8;color:var(--ink-muted)}
+
+  /* ---------- 文献 ---------- */
+  .refs{list-style:none;margin:0;padding:0;counter-reset:ref}
+  .refs li{
+    position:relative;padding-left:1.9em;margin-bottom:.55rem;
+    font-size:.8125rem;line-height:1.85;color:var(--ink-muted);
+    text-indent:-1.9em;
+  }
+  .refs li::before{
+    counter-increment:ref;content:"[" counter(ref) "]";
+    font-family:var(--font-mono);font-size:.625rem;color:var(--ink-faint);
+    padding-right:.5em;
+  }
+  .page-foot{
+    padding:1.6rem 0 4rem;border-top:1px solid var(--rule);
+    font-family:var(--font-mono);font-size:.625rem;letter-spacing:.14em;color:var(--ink-faint);
+  }
+
+  /* ---------- 窄屏：左栏折到上方 ---------- */
+  @media (max-width:760px){
+    .page{padding:0 1.4rem}
+    .masthead{padding-top:2.4rem}
+    h1{font-size:1.85rem}
+    .byline{grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1rem}
+    .band{grid-template-columns:minmax(0,1fr);gap:0}
+    .band::before{grid-column:1;grid-row:1;text-align:left;line-height:2;margin-bottom:.4rem}
+    .band::after{display:none}
+    .band > *{grid-column:1}
+    .abs-item{grid-template-columns:3em minmax(0,1fr)}
+    .funnel li{grid-template-columns:minmax(0,1fr);gap:.35rem 0}
+    .f-note{padding-left:.2rem}
+    .claim-grid{grid-template-columns:minmax(0,1fr);gap:.7rem 0}
+    .limit{border-left:0;border-top:1px solid var(--rule);padding:.6rem 0 0}
+    .scale{font-size:.8125rem}
+    .scale col.c-pick{width:2.2rem}
+  }
+
+  /* 更窄：五个刻度表头挤不下 10px，收到 9px 并把编号列压窄 */
+  @media (max-width:520px){
+    .scale col.c-id{width:2.7rem}
+    .scale col.c-pick{width:2.4rem}
+    .scale col.c-m{width:3rem}
+    .scale thead th.lv{font-size:.5625rem}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <p class="run"><span><b>研究方法报告</b>　横断面调查</span><span>2026 年秋季学期</span></p>
+    <h1>高校图书馆座位预约系统的<span class="nowrap">使用意愿调查</span></h1>
+    <p class="sub">基于 412 份有效问卷的横断面研究，兼及量表、筛选流程与样本表的三处版式。</p>
+    <dl class="byline">
+      <div><dt>作者</dt><dd>李翰哲</dd></div>
+      <div><dt>单位</dt><dd>国际商学院</dd></div>
+      <div><dt>调查时间</dt><dd>2026 年 9 月至 10 月</dd></div>
+      <div><dt>版本</dt><dd>工作论文 第 2 稿</dd></div>
+    </dl>
+  </header>
+
+  <main>
+
+    <section class="band" id="abstract">
+      <h2>摘要</h2>
+      <div class="abs-item">
+        <span class="abs-k">问题</span>
+        <p>预约系统上线一学期后，日均爽约量仍占预约量两成，学生对系统的使用意愿却缺少可核对的测量。</p>
+      </div>
+      <div class="abs-item">
+        <span class="abs-k">方法</span>
+        <p>在一所高校做横断面问卷，分层便利抽样，五级 Likert 六题测使用意愿，回收后按统一口径清洗。</p>
+      </div>
+      <div class="abs-item">
+        <span class="abs-k">样本</span>
+        <p>发放 520 份，回收 468 份，剔除甄别未通过、作答过短与重复提交后，有效问卷 412 份，有效率 79.2%。</p>
+      </div>
+      <div class="abs-item">
+        <span class="abs-k">结论</span>
+        <p>便利条件与使用意愿的相关最强；本科生与研究生相差 0.14 分，区间跨零，不足以支持分组结论。</p>
+      </div>
+      <p class="keywords"><b>关键词</b>座位预约　使用意愿　量表设计　样本筛选　横断面调查</p>
+    </section>
+
+    <section class="band" id="method">
+      <h2>方法</h2>
+      <h3>量表题项：六题、五级，按行读而不是按表读</h3>
+      <p class="prose">题项按「编号、陈述、刻度、均值」四段排成一行，读者沿一条横线读完一题，不必在宽表里来回找列。刻度点可点选，用于观察作答状态下的行底与汇总行；它不写入任何存储，刷新即复原。</p>
+
+      <table class="scale">
+        <caption><b>表 1</b>座位预约使用意愿量表，六题五级，n = 412</caption>
+        <colgroup>
+          <col class="c-id"><col><col class="c-pick"><col class="c-pick"><col class="c-pick"><col class="c-pick"><col class="c-pick"><col class="c-m">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">编号</th>
+            <th scope="col">题项</th>
+            <th scope="col" class="lv">很不同意</th>
+            <th scope="col" class="lv">不同意</th>
+            <th scope="col" class="lv">一般</th>
+            <th scope="col" class="lv">同意</th>
+            <th scope="col" class="lv">很同意</th>
+            <th scope="col" class="r">均值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">S1</th>
+            <td class="stem">我愿意在本学期继续使用座位预约系统。</td>
+            <td class="pick"><label><input type="radio" name="s1" value="1" aria-label="S1 很不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s1" value="2" aria-label="S1 不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s1" value="3" aria-label="S1 一般"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s1" value="4" aria-label="S1 同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s1" value="5" aria-label="S1 很同意"><span class="dot"></span></label></td>
+            <td class="r num">3.71</td>
+          </tr>
+          <tr>
+            <th scope="row">S2</th>
+            <td class="stem">预约系统让找座位这件事更省时间。</td>
+            <td class="pick"><label><input type="radio" name="s2" value="1" aria-label="S2 很不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s2" value="2" aria-label="S2 不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s2" value="3" aria-label="S2 一般"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s2" value="4" aria-label="S2 同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s2" value="5" aria-label="S2 很同意"><span class="dot"></span></label></td>
+            <td class="r num">3.84</td>
+          </tr>
+          <tr>
+            <th scope="row">S3</th>
+            <td class="stem">在手机上完成预约与取消很方便。</td>
+            <td class="pick"><label><input type="radio" name="s3" value="1" aria-label="S3 很不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s3" value="2" aria-label="S3 不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s3" value="3" aria-label="S3 一般"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s3" value="4" aria-label="S3 同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s3" value="5" aria-label="S3 很同意"><span class="dot"></span></label></td>
+            <td class="r num">3.62</td>
+          </tr>
+          <tr>
+            <th scope="row">S4</th>
+            <td class="stem">系统出故障时，我知道去哪里求助。</td>
+            <td class="pick"><label><input type="radio" name="s4" value="1" aria-label="S4 很不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s4" value="2" aria-label="S4 不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s4" value="3" aria-label="S4 一般"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s4" value="4" aria-label="S4 同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s4" value="5" aria-label="S4 很同意"><span class="dot"></span></label></td>
+            <td class="r num">3.18</td>
+          </tr>
+          <tr>
+            <th scope="row">S5</th>
+            <td class="stem">周围同学普遍认为使用预约系统是合适的。</td>
+            <td class="pick"><label><input type="radio" name="s5" value="1" aria-label="S5 很不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s5" value="2" aria-label="S5 不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s5" value="3" aria-label="S5 一般"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s5" value="4" aria-label="S5 同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s5" value="5" aria-label="S5 很同意"><span class="dot"></span></label></td>
+            <td class="r num">3.45</td>
+          </tr>
+          <tr>
+            <th scope="row">S6</th>
+            <td class="stem">总体而言，我对预约系统的使用体验满意。</td>
+            <td class="pick"><label><input type="radio" name="s6" value="1" aria-label="S6 很不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s6" value="2" aria-label="S6 不同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s6" value="3" aria-label="S6 一般"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s6" value="4" aria-label="S6 同意"><span class="dot"></span></label></td>
+            <td class="pick"><label><input type="radio" name="s6" value="5" aria-label="S6 很同意"><span class="dot"></span></label></td>
+            <td class="r num">3.39</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="live num" id="live" aria-live="polite">已作答 0 / 6　已作答题均分 —</p>
+
+      <h3>筛选流程：每一级都标出被剔除的量</h3>
+      <p class="prose">漏斗的读法是「进来多少、留下多少、为什么少」，所以条形只承担比例，剔除理由放在右侧独立一列，两者同一行对齐。条形由行宽百分比控制，没有图片，也没有裁剪。</p>
+
+      <figure class="funnel">
+        <figcaption><b>图 1</b>样本筛选流程，单位：份</figcaption>
+        <ol>
+          <li style="--w:100%">
+            <div class="f-bar"><span class="f-name">发放问卷</span><span class="f-count num">520</span></div>
+            <p class="f-note">图书馆三层服务台与线上入口同步发放，2026-09-16 至 09-27。</p>
+          </li>
+          <li style="--w:90%">
+            <div class="f-bar"><span class="f-name">回收问卷</span><span class="f-count num">468</span></div>
+            <p class="f-note">剔除 <b>52</b> 份：甄别题未通过 <b>31</b>，作答时长不足 90 秒 <b>14</b>，同一设备重复提交 <b>7</b>。</p>
+          </li>
+          <li style="--w:79.2%">
+            <div class="f-bar"><span class="f-name">有效问卷</span><span class="f-count num">412</span></div>
+            <p class="f-note">有效率 79.2%，按发放量 520 份计，不按回收量计。</p>
+          </li>
+          <li style="--w:79.2%">
+            <div class="f-bar"><span class="f-name">纳入分析</span><span class="f-count num">412</span></div>
+            <p class="f-note">本科生 297，研究生 106，未报告年级 9；未报告者计入合计，不参与分组比较。</p>
+          </li>
+        </ol>
+      </figure>
+    </section>
+
+    <section class="band" id="sample">
+      <h2>样本构成</h2>
+      <p class="prose">分组名左对齐，数字右对齐并统一等宽数位，读者才能沿小数点竖着比较。表头与数据行之间用一条深一档的线分开，行与行之间用浅线，两种线的粗细相同，只差明度。</p>
+
+      <table>
+        <caption><b>表 2</b>样本构成与使用意愿的均值、标准差，n = 412</caption>
+        <thead>
+          <tr>
+            <th scope="col">分组</th>
+            <th scope="col" class="r">人数</th>
+            <th scope="col" class="r">占比</th>
+            <th scope="col" class="r">均值</th>
+            <th scope="col" class="r">标准差</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">本科生</th><td class="r num">297</td><td class="r num">72.1%</td><td class="r num">3.62</td><td class="r num">0.74</td></tr>
+          <tr><th scope="row">研究生</th><td class="r num">106</td><td class="r num">25.7%</td><td class="r num">3.48</td><td class="r num">0.81</td></tr>
+          <tr><th scope="row">未报告年级</th><td class="r num">9</td><td class="r num">2.2%</td><td class="r num">—</td><td class="r num">—</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><th scope="row">合计</th><td class="r num">412</td><td class="r num">100.0%</td><td class="r num">3.58</td><td class="r num">0.76</td></tr>
+        </tfoot>
+      </table>
+      <p class="tnote">占比按 412 份有效问卷计算，四舍五入至 0.1%，相加可能不等于 100.0%。缺失值统一记「—」，不按 0 计入均值与标准差；合计行的人数为逐行相加，均值为全部有效作答的合并计算，不由分组均值再平均。</p>
+    </section>
+
+    <section class="band" id="quote">
+      <h2>引述与出处</h2>
+      <p class="prose">引述用缩进、字号与左侧细线三件事同时降一级，读者不必读内容就知道这一段不是本文的判断。出处紧跟在引述之下，页码写进括号，脚注只放译文与用途说明。</p>
+
+      <figure class="quote">
+        <blockquote>
+          <p>便利条件指个体相信现有的组织基础与技术设施足以支持系统使用的程度。它直接影响使用行为，并在使用者积累经验之后逐渐减弱。<sup>1</sup></p>
+        </blockquote>
+        <figcaption>Venkatesh、Morris、Davis 与 Davis（2003），第 453 页。译文为本文自译。</figcaption>
+      </figure>
+
+      <p class="fn"><span>1</span><span>该引述只用于说明「便利条件」这一构念的来源与定义，不构成对本研究结果的证据。原文讨论的是员工对新信息系统的接受，场景与校园座位预约不同，转用时只保留构念定义。</span></p>
+    </section>
+
+    <section class="band" id="discussion">
+      <h2>讨论</h2>
+      <p class="prose">两条主张各配一条限定，限定与主张同排并列，不压到文末。读者读到主张的同时就看到它能走多远，评审也不必翻到最后一段才找到边界。</p>
+
+      <div class="claims">
+        <article class="claim">
+          <h3><em>主张一</em>便利条件与使用意愿的相关最强</h3>
+          <div class="claim-grid">
+            <p class="claim-body">六个预测变量中，便利条件与使用意愿的相关系数为 0.48，绩效期望为 0.39，其余四项均低于 0.25。按年级分组后，便利条件的相关方向在三个组内一致，没有出现反转。<sup>2</sup></p>
+            <aside class="limit">
+              <h4>限定条件</h4>
+              <p>横断面数据只说明同期相关，不识别因果方向。预测变量与结果变量在同一份自报问卷内测量，存在共同方法偏差。样本来自一所高校的一个学期。</p>
+            </aside>
+          </div>
+        </article>
+
+        <article class="claim">
+          <h3><em>主张二</em>本科生的使用意愿略高于研究生</h3>
+          <div class="claim-grid">
+            <p class="claim-body">本科生均值 3.62，研究生 3.48，相差 0.14 分。按五级量表计，这个差值不到六分之一个刻度，落在常见的测量误差范围之内。</p>
+            <aside class="limit">
+              <h4>限定条件</h4>
+              <p>差值的 95% 置信区间为 -0.03 至 0.31，跨过 0；两组人数为 297 对 106，检验效能有限。此条只作为后续检验的假设，不进入结论。</p>
+            </aside>
+          </div>
+        </article>
+      </div>
+
+      <p class="prose" style="margin-top:1.6rem">结论的适用范围止于 2026 年秋季学期、一所高校、自报的使用意愿。预约日志里的实际预约与爽约行为不在本次数据之内，两者之间的落差需要另一份行为数据来回答。</p>
+    </section>
+
+    <section class="band" id="refs">
+      <h2>文献</h2>
+      <ol class="refs">
+        <li>Venkatesh, V., Morris, M. G., Davis, G. B., &amp; Davis, F. D. (2003). User acceptance of information technology: Toward a unified view. <i>MIS Quarterly</i>, 27(3), 425–478.</li>
+        <li>Venkatesh, V., Thong, J. Y. L., &amp; Xu, X. (2012). Consumer acceptance and use of information technology: Extending the unified theory of acceptance and use of technology. <i>MIS Quarterly</i>, 36(1), 157–178.</li>
+        <li>吴明隆（2010）《问卷统计分析实务》，重庆大学出版社，第 158–166 页。</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="page-foot">示例数据，仅用于版式演示　·　visual-atlas / 22-academic-layout</footer>
+</div>
+
+<script>
+(function () {
+  var live = document.getElementById('live');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.scale tbody tr'));
+
+  function refresh() {
+    var n = 0, sum = 0;
+    rows.forEach(function (tr) {
+      var picked = tr.querySelector('input:checked');
+      tr.classList.toggle('answered', !!picked);
+      if (picked) { n += 1; sum += Number(picked.value); }
+    });
+    live.textContent = n
+      ? '已作答 ' + n + ' / 6　已作答题均分 ' + (sum / n).toFixed(2)
+      : '已作答 0 / 6　已作答题均分 —';
+  }
+
+  document.querySelector('.scale').addEventListener('change', refresh);
+  refresh();
+})();
+</script>
+</body>
+</html>

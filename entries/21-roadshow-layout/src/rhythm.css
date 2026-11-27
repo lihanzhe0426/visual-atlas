@@ -1,0 +1,123 @@
+/* rhythm.css — 四屏路演的骨架
+ *
+ * 从 demo/index.html 抽出，去掉具体文案。结构：封面 / 证据 / 对照 / 收束。
+ * 每屏只承担一个任务；密度从低到高再到低，最后收束。
+ * 色值走 tokens/ 槽位，不在这里写死。
+ */
+
+:root{
+  /* 留白比例：同时驱动页内上下留白与列间距 */
+  --air:.42;
+  /* 正文行宽：汉字约 1em，27em 即 27 字一行 */
+  --measure:27em;
+  /* 字号阶：上限一律写 px / rem，不写 vw */
+  --fs-hero:clamp(2.9rem,6.4vw,4.75rem);
+  --fs-h2:clamp(1.9rem,3.2vw,2.75rem);
+  --fs-body:clamp(1rem,.3vw + .95rem,1.15rem);
+  --fs-num:clamp(8.5rem,20vw,18rem);
+}
+
+/* 单屏：用 min-height，不锁 height，内容变长时不会顶出内滚动条 */
+.screen{
+  position:relative;
+  min-height:100vh;
+  min-height:100dvh;
+  padding:calc(var(--air) * 22vh) 7vw;
+  display:flex;flex-direction:column;justify-content:center;
+  border-bottom:1px solid var(--rule);
+}
+
+/* 每屏的结构标签：小字、宽字距、左侧短线 */
+.kicker{
+  display:flex;align-items:center;gap:12px;margin:0;
+  font-family:var(--font-mono);font-size:10.5px;
+  letter-spacing:.26em;color:var(--accent);text-transform:uppercase;
+}
+.kicker::before{content:"";width:26px;height:1px;background:var(--accent);flex:none}
+
+/* 01 封面：主张 + 副题 + 一个数字。数字放在右列，垂直底对齐 */
+.cover{
+  display:grid;
+  grid-template-columns:minmax(0,1.32fr) minmax(0,.68fr);
+  gap:calc(var(--air) * 12vw);
+  align-items:end;align-content:center;
+}
+.cover h1{
+  margin:22px 0 18px;max-width:11em;
+  font-size:var(--fs-hero);line-height:1.06;font-weight:600;
+  letter-spacing:-.012em;text-wrap:balance;
+}
+.cover .sub{
+  margin:0;max-width:var(--measure);
+  font-size:var(--fs-body);line-height:1.8;color:var(--ink-muted);
+}
+.cover .figure b{
+  display:block;font-size:clamp(4rem,7.4vw,7rem);line-height:.95;
+  font-weight:500;color:var(--accent);
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+}
+
+/* 02 证据：一个数字占主导，三行解释同屏。数字与解释分两列，不钉住 */
+.evidence{
+  display:grid;grid-template-columns:1.06fr .94fr;
+  gap:calc(var(--air) * 9vw);align-items:center;align-content:center;
+}
+.ev-num{padding-right:calc(var(--air) * 6vw);border-right:1px solid var(--rule)}
+.giant{
+  margin:3vh 0 2.4vh;font-size:var(--fs-num);line-height:.86;
+  font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums;
+}
+.giant span{font-size:.24em;letter-spacing:0;margin-left:.08em;color:var(--accent)}
+
+.ev-lines{display:grid;gap:22px;align-content:center}
+.ev-line{
+  display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;
+  border-top:1px solid var(--rule);padding-top:15px;
+}
+.ev-line p{margin:0;max-width:22em;font-size:var(--fs-body);line-height:1.8;text-wrap:pretty}
+
+/* 03 对照：两列 + 大间距。留白是版式的一部分，不是没排满 */
+.cols{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:calc(var(--air) * 16vw);
+  margin-top:10vh;
+}
+.col{border-top:1px solid var(--ink);padding-top:20px}
+.col .n{
+  display:block;margin:18px 0 10px;
+  font-size:clamp(2.4rem,4vw,3.4rem);line-height:1;font-weight:500;
+  color:var(--accent);font-variant-numeric:tabular-nums;
+}
+.col p{margin:0;max-width:24em;font-size:var(--fs-body);line-height:1.8;color:var(--ink-muted)}
+
+/* 04 收束：一句话 + 一个动作。动作块用实色，和正文拉开层级 */
+.close .line{
+  margin:24px 0 0;max-width:21em;
+  font-size:clamp(1.9rem,3.8vw,3rem);line-height:1.45;font-weight:500;
+}
+.action{
+  display:flex;margin-top:9vh;max-width:44em;
+  border-top:1px solid var(--ink);border-bottom:1px solid var(--rule);
+}
+.action div{padding:18px 34px 20px 0;min-width:12em}
+.action div + div{
+  border-left:1px solid var(--accent);padding-left:34px;
+  background:var(--accent);color:var(--on-accent);
+}
+
+/* 4:3 投影：收窄列距与封面数字，关键内容留在中间 */
+@media (max-aspect-ratio:4/3){
+  .cover{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:5vw}
+  .cover .figure b{font-size:clamp(3.4rem,7vw,5.4rem)}
+  .cols{gap:7vw}
+}
+
+/* 窄屏：单列，屏高改为 auto，避免内容被 100dvh 截断 */
+@media (max-width:720px){
+  .screen{padding:12vh 24px 10vh}
+  .cover{grid-template-columns:1fr;align-items:start;gap:7vh}
+  .evidence{grid-template-columns:1fr;gap:6vh}
+  .ev-num{border-right:0;padding-right:0;border-bottom:1px solid var(--rule);padding-bottom:6vh}
+  .cols{grid-template-columns:1fr;gap:9vh;margin-top:7vh}
+  .action{flex-direction:column}
+}

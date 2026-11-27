@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "id": "21-roadshow-layout",
+  "title": "四屏路演的密度曲线：一句话、一个证据、一个动作",
+  "one_liner": "十页都塞满，听众一页也记不住；十页都留白，又像没做完。路演需要的不是每页都满，而是一条有起伏的密度曲线。",
+  "kind": "layout",
+  "depth": "baseline",
+  "tags": {
+    "technique": ["type-scale", "scroll-timeline"],
+    "medium": ["css", "dom"],
+    "use_case": ["封面转场", "数据规模对比"],
+    "visual_style": ["editorial", "swiss"]
+  },
+  "when_to_use": [
+    "五到十分钟的路演，需要在四到六屏内把主张、证据、对照与行动讲完",
+    "投影尺寸不确定，从 1440×900 到 4:3 的 1024×768 都要能读",
+    "每一屏只承担一个任务，宁可用留白隔开，也不把两件事塞进一屏",
+    "希望版式不依赖脚本，滚动即可讲完"
+  ],
+  "when_not_to_use": [
+    "内容本身是操作手册或参数表，密度必须均匀，留白会显得空",
+    "需要逐条念完的评审材料，节奏化的短句会漏掉论证细节",
+    "页面要承接交互或实时数据，这套版式没有为控件留位置",
+    "投影环境无法保证 16:9 或 4:3 中的任意一种，比例会失真"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 29,
+    "runtime_kb": 11,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90+ / Safari 15+ 版式可用；顶部进度条需要 Chrome 115+，不支持时静默省略"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S11",
+    "author": "李翰哲",
+    "note": "版式节奏取自 sources/originals/meet-china-apec-roadshow.html 的十页幻灯片（kicker、ttl、lead、punch 四级结构与 1280×720 画框）；四屏内容、数字与页面比例均为本次重写，示例数据已标注。"
+  },
+  "params": [
+    {
+      "name": "--fs-hero",
+      "type": "string",
+      "default": "clamp(2.9rem, 6.4vw, 4.75rem)",
+      "range": "上限 56–96px",
+      "effect": "封面主张的字号。上限必须是 px 或 rem；若上限也写成 vw，在 3840px 屏上会跟着涨，等于没有上限"
+    },
+    {
+      "name": "--measure",
+      "type": "string",
+      "default": "27em",
+      "range": "20–34 字",
+      "effect": "正文行宽。汉字约等于 1em，27em 就是 27 字一行；超过 34 字时眼睛回行会丢行"
+    },
+    {
+      "name": "screen.min-height",
+      "type": "string",
+      "default": "100dvh",
+      "range": "100svh / 100dvh / 900px",
+      "effect": "单屏高度。svh 取地址栏展开时的高度，滚动中不变；dvh 跟着地址栏变，移动端更贴合但会重排"
+    },
+    {
+      "name": "--air",
+      "type": "number",
+      "default": 0.42,
+      "range": "0.30–0.60",
+      "effect": "留白比例。同时进入页内上下留白（22vh 的倍数）与各屏列间距（9–16vw 的倍数）；调到 0.6 时封面会只剩标题与数字"
+    },
+    {
+      "name": "--fs-num",
+      "type": "string",
+      "default": "clamp(8.5rem, 20vw, 18rem)",
+      "range": "上限 160–320px",
+      "effect": "证据屏与封面数字的字号。1440px 下取 288px，数字高度约 248px；再大就会把说明挤到下一屏"
+    },
+    {
+      "name": "--fs-body",
+      "type": "string",
+      "default": "clamp(1rem, .3vw + .95rem, 1.15rem)",
+      "range": "16–20px",
+      "effect": "正文与三行解释的字号。下限 16px 是投影可读的底线，上限 18.4px 防止大屏上正文抢过数字"
+    }
+  ],
+  "pitfalls": [
+    "clamp() 的中间项是 vw、上限也写成 vw 时（例如 clamp(40px, 7vw, 9vw)），超宽屏上上限跟着涨，标题会撑破容器；上限只写 px 或 rem，必要时再套一层 min()。",
+    "路演投影常见 4:3。按 16:9 排满的版式投到 1024×768 上，左右会被裁或上下留黑边；关键内容要留在中间 86% 宽度内，并在 1024×768 实机看一遍。demo 用 max-aspect-ratio:4/3 收窄列距与封面数字。",
+    "数字不用 tabular-nums 时，1 和 8 的宽度不同，相邻两屏的数字会左右抖；用 font-variant-numeric:tabular-nums 并让两屏共用同一字体与字重。",
+    "移动端单屏写 height:100vh，展开的地址栏会把最后一行切掉；用 min-height:100dvh，别用固定 height，内容变长时才能自然撑开。",
+    "text-wrap:balance 会按可用宽度重排行数，同一句话在 1440 与 1280 下断行位置不同，封面节奏会散；主张句用显式 br 固定断点，正文才交给 pretty。",
+    "巨大数字用 line-height:0.86 并放进 overflow:hidden 的容器时，字形上缘会被裁；给容器留 0.06em 的上内边距，或把行高提到 0.95。",
+    "用 height 而不是 min-height 锁屏高，任何一行变长都会顶出内滚动条；交付前逐屏量 scrollHeight，必须不大于 clientHeight。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "密度曲线是连续滚动的节奏，单张截图只能给一个端点",
+      "字号用 clamp 随视口变化，导进 PPTX 会固定成某一个尺寸",
+      "四屏的静态版式都能截成 1440×900 的图，损失可控"
+    ],
+    "fallback": "四屏各截一张 1440×900，按顺序排成四页，页间不加转场；密度曲线用「封面疏、证据密、对照疏、收束极简」四句话说明。滚动与进度条不承诺。"
+  },
+  "variants": [
+    {
+      "name": "16:9 定尺版",
+      "description": "把四屏放进 1280×720 的固定画框，用 transform 等比缩放，字号改回 px。适合已知投影分辨率、要求像素稳定的场合。"
+    },
+    {
+      "name": "打印四页版",
+      "description": "每屏加 break-after:page，去掉固定页眉与进度条，屏高改为 auto，导出一页一屏的 PDF 讲义。"
+    },
+    {
+      "name": "六屏加长版",
+      "description": "在证据与对照之间插两屏：一屏放方法，一屏放反例。密度曲线从四拍变成六拍，适合十五分钟的路演。"
+    }
+  ],
+  "related": ["07-deck-transition", "20-mobile-degrade"]
+}

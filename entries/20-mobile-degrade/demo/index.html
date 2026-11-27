@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>两种宽度，一套内容 · 移动端降级 20</title>
+<style>
+  /* 取值逐字抄自 tokens/theme-ink-navy.css，本页不新增色值。
+     单文件要求，所以不 link 外部样式表。 */
+  :root{
+    --surface:#1b2850; --surface-sunken:#121b39; --surface-raised:#263870;
+    --ink:#e3dacb; --ink-muted:#9da6bd; --ink-faint:#c7ccd6;
+    --rule:rgba(207,174,106,.26);
+    --accent:#cfae6a; --accent-hot:#f0dca4; --on-accent:#121b39;
+    --warn:#c53a2c; --ok:#a3a98f;
+    --font-display:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
+    --font-body:var(--font-display);
+    --font-mono:ui-monospace,"Cascadia Mono","Consolas",monospace;
+    --track:.18em;
+    --w:375px; --z:1; --tap:44px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; height:100vh; height:100dvh; overflow:hidden;
+    background:var(--surface-sunken); color:var(--ink);
+    font-family:var(--font-body); -webkit-font-smoothing:antialiased;
+    display:grid; grid-template-rows:auto minmax(0,1fr);
+  }
+  button{font:inherit;color:inherit}
+
+  /* 顶栏 */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+    padding:13px 22px;border-bottom:1px solid var(--rule);
+  }
+  .brand{display:flex;align-items:baseline;gap:14px;min-width:0}
+  .brand b{
+    font-family:var(--font-mono);font-size:11px;font-weight:500;
+    letter-spacing:var(--track);color:var(--accent);white-space:nowrap;
+  }
+  .brand h1{
+    margin:0;font-size:15px;font-weight:600;letter-spacing:.04em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .controls{display:flex;align-items:center;gap:12px;flex:none}
+  .ctl-label{font-family:var(--font-mono);font-size:10.5px;letter-spacing:var(--track);color:var(--ink-faint)}
+  .seg{display:flex;border:1px solid var(--rule)}
+  .seg button{
+    min-height:30px;padding:0 11px;background:transparent;border:0;
+    border-right:1px solid var(--rule);cursor:pointer;
+    font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--ink-muted);
+  }
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .seg button:hover{color:var(--ink)}
+  .seg button[aria-pressed="true"]:hover{color:var(--on-accent)}
+  output{
+    min-width:74px;font-family:var(--font-mono);font-size:12px;
+    font-variant-numeric:tabular-nums;color:var(--accent-hot);
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:190px;height:2px;
+    background:var(--rule);outline:none;cursor:ew-resize;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:13px;height:13px;border:0;
+    background:var(--accent);cursor:ew-resize;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border:0;border-radius:0;background:var(--accent);
+  }
+  .zoom{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint);white-space:nowrap}
+
+  /* 工作区 */
+  .workspace{
+    display:grid;grid-template-columns:minmax(0,1fr) 366px;gap:20px;
+    padding:18px 22px 20px;min-height:0;
+  }
+  .stage{
+    position:relative;min-height:0;display:flex;align-items:center;justify-content:center;
+    border:1px solid var(--rule);background:var(--surface);
+  }
+  .stage::before{
+    content:"容器查询视口";position:absolute;left:10px;top:8px;z-index:2;
+    font-family:var(--font-mono);font-size:9.5px;letter-spacing:var(--track);
+    color:var(--ink-faint);background:var(--surface);padding:2px 6px;
+  }
+  .scaler{position:relative;flex:none}
+  .frame-label{
+    position:absolute;left:0;bottom:100%;margin-bottom:6px;white-space:nowrap;
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;color:var(--ink-muted);
+  }
+  .frame-label b{color:var(--accent-hot);font-weight:500}
+  .viewport{
+    position:absolute;left:0;top:0;width:var(--w);height:700px;
+    overflow:auto;overflow-x:hidden;background:var(--surface);
+    border:1px solid var(--accent);outline:1px solid var(--rule);
+    transform:scale(var(--z));transform-origin:top left;
+    container-type:inline-size;
+    scrollbar-width:thin;scrollbar-color:var(--rule) transparent;
+  }
+  .viewport::-webkit-scrollbar{width:6px}
+  .viewport::-webkit-scrollbar-thumb{background:var(--rule)}
+  .stage-foot{
+    position:absolute;left:10px;bottom:8px;
+    font-family:var(--font-mono);font-size:9.5px;letter-spacing:.04em;color:var(--ink-faint);
+    display:flex;gap:14px;flex-wrap:wrap;
+  }
+
+  /* 右侧决策面板 */
+  .panel{border:1px solid var(--rule);background:var(--surface);padding:16px 16px 12px;overflow:auto;min-height:0}
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+  .panel-head b{font-family:var(--font-mono);font-size:10.5px;letter-spacing:var(--track);color:var(--accent);font-weight:500}
+  .panel-head span{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint)}
+  .panel-lead{margin:10px 0 4px;font-size:12.5px;line-height:1.6;color:var(--ink-muted)}
+  .dec-list{list-style:none;margin:0;padding:0}
+  .dec{padding:11px 0 10px;border-bottom:1px solid var(--rule)}
+  .dec:last-child{border-bottom:0}
+  .dec-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .dec-idx{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint);letter-spacing:.08em}
+  .dec-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:5px}
+  .dec-pair span{font-size:12.5px;line-height:1.45}
+  .dec-from{color:var(--ink-muted)}
+  .dec-to{color:var(--accent-hot)}
+  .dec-why{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--ink-faint)}
+  .dec-loss{
+    display:inline-flex;align-items:center;gap:6px;margin-top:5px;
+    font-family:var(--font-mono);font-size:9.5px;letter-spacing:.06em;color:var(--ink-faint);
+  }
+  .dec-loss::before{content:"";width:5px;height:5px;background:var(--ok);flex:none}
+  .dec-loss.warn::before{background:var(--warn)}
+  .panel-foot{
+    margin:10px 0 0;padding-top:9px;border-top:1px solid var(--rule);
+    font-size:11px;line-height:1.55;color:var(--ink-faint);
+  }
+  .panel-foot code{font-family:var(--font-mono);font-size:10.5px;color:var(--accent)}
+
+  /* ============ 被观察的页面：375 / 1440 共用一份 DOM ============ */
+  .page{
+    min-height:100%;padding:clamp(20px,3.2cqw,46px);
+    font-size:clamp(14px,1.05cqw,16.5px);line-height:1.65;
+  }
+  .crumb{
+    display:flex;align-items:center;gap:10px;
+    font-family:var(--font-mono);font-size:10.5px;letter-spacing:var(--track);
+    color:var(--accent);text-transform:uppercase;
+  }
+  .crumb::before{content:"";width:22px;height:1px;background:var(--accent)}
+  .page h2{
+    font-family:var(--font-display);
+    font-size:clamp(26px,4.2cqw,54px);line-height:1.12;
+    font-weight:700;letter-spacing:.01em;margin:9px 0 8px;
+  }
+  .standfirst{margin:0;color:var(--ink-muted);max-width:36em}
+
+  /* 实时决策条：宽窄两套读数，靠容器查询切换 */
+  .decision{
+    position:sticky;top:0;z-index:6;margin:16px -4px 4px;padding:9px 12px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--surface-raised);border:1px solid var(--rule);
+    border-left:3px solid var(--accent);
+  }
+  .decision b{
+    font-family:var(--font-mono);font-size:9.5px;font-weight:500;
+    letter-spacing:var(--track);color:var(--accent);white-space:nowrap;
+  }
+  .chips{display:flex;gap:5px;flex-wrap:wrap;min-width:0}
+  .chip{
+    font-family:var(--font-mono);font-size:10px;line-height:1.5;
+    padding:2px 7px;border:1px solid var(--rule);color:var(--ink-faint);white-space:nowrap;
+  }
+  .chip strong{color:var(--accent-hot);font-weight:500}
+  .d-narrow{display:none}
+
+  /* 侧边目录 + 正文 */
+  .shell{display:grid;grid-template-columns:166px minmax(0,1fr);gap:34px;align-items:start;margin-top:22px}
+  .toc{position:sticky;top:64px;font-family:var(--font-mono);font-size:11px}
+  .toc .t-label{
+    margin:0 0 8px;font-size:9.5px;letter-spacing:var(--track);
+    color:var(--ink-faint);text-transform:uppercase;
+  }
+  .toc a{
+    display:flex;gap:7px;padding:5px 0;color:var(--ink-muted);
+    text-decoration:none;border-bottom:1px solid transparent;
+  }
+  .toc a span{color:var(--accent)}
+  .toc a:hover{color:var(--ink);border-bottom-color:var(--rule)}
+
+  .sec{margin-top:30px;scroll-margin-top:70px}
+  .sec:first-child{margin-top:0}
+  .sec-head{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid var(--rule);padding-bottom:7px}
+  .sec-head h3{margin:0;font-size:1.05em;font-weight:600;letter-spacing:.02em}
+  .sec-head span{font-family:var(--font-mono);font-size:9.5px;letter-spacing:var(--track);color:var(--ink-faint)}
+
+  .compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:13px}
+  .algo{border:1px solid var(--rule);background:var(--surface);padding:12px 13px 11px;display:flex;flex-direction:column;gap:7px}
+  .algo .no{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.1em;color:var(--accent)}
+  .algo h4{margin:0;font-size:1.02em;font-weight:600}
+  .algo p{margin:0;font-size:.9em;line-height:1.55;color:var(--ink-muted)}
+  .algo dl{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;margin:2px 0 0;font-size:.86em}
+  .algo dt{color:var(--ink-faint);font-family:var(--font-mono);font-size:.9em}
+  .algo dd{margin:0;color:var(--ink)}
+
+  .tbl-wrap{container-type:inline-size;margin-top:13px}
+  .tbl{width:100%;border-collapse:collapse;font-size:clamp(13px,.95cqw,15px)}
+  .tbl caption{
+    caption-side:bottom;text-align:left;padding-top:8px;
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.03em;color:var(--ink-faint);
+  }
+  .tbl th,.tbl td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+  .tbl thead th{
+    font-family:var(--font-mono);font-size:.82em;font-weight:500;
+    letter-spacing:.06em;color:var(--ink-faint);border-bottom:2px solid var(--rule);
+  }
+  .tbl tbody th{font-weight:600}
+  .tbl .num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+  .eqs{display:grid;gap:9px;margin-top:13px}
+  .eq{
+    display:flex;align-items:center;gap:7px;
+    padding:11px 13px;border:1px solid var(--rule);background:var(--surface-sunken);
+    font-family:var(--font-mono);font-size:clamp(14px,.98cqw,16px);line-height:1.9;
+    overflow-x:auto;white-space:nowrap;
+  }
+  .eq .tag{
+    flex:none;align-self:flex-start;font-family:var(--font-mono);font-size:9px;
+    letter-spacing:.08em;color:var(--ink-faint);border:1px solid var(--rule);
+    padding:1px 5px;margin-top:3px;
+  }
+  .eq .op{color:var(--ink-muted);padding:0 2px}
+  .frac{display:inline-grid;grid-template-rows:auto auto;text-align:center;vertical-align:middle;line-height:1.12;margin:0 2px}
+  .frac span:first-child{border-bottom:1px solid var(--ink-muted);padding:0 4px}
+  .frac span:last-child{padding:0 4px}
+  .sum{display:inline-flex;flex-direction:column;align-items:center;line-height:1;font-size:.82em;vertical-align:middle;margin:0 2px}
+  .sum .lim{font-size:.72em;color:var(--ink-muted)}
+  .sum .sig{font-size:1.35em;line-height:1.05}
+  .eq-note{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint);margin:2px 0 0}
+
+  .concl{
+    margin-top:26px;padding:12px 14px;border:1px solid var(--rule);
+    border-left:3px solid var(--accent);font-size:.95em;line-height:1.7;
+    background:var(--surface-sunken);
+  }
+  .concl b{color:var(--accent-hot);font-weight:600}
+  .page-foot{
+    display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    margin-top:28px;padding-top:9px;border-top:1px solid var(--rule);
+    font-family:var(--font-mono);font-size:9.5px;letter-spacing:.04em;color:var(--ink-faint);
+  }
+
+  /* 窄容器：这里只写换法，不写任何新内容 */
+  @container (max-width:720px){
+    .page{padding:24px 20px 34px}
+    .page h2{font-weight:800;letter-spacing:.02em}
+    .d-wide{display:none}
+    .d-narrow{display:flex}
+    .decision{margin:14px 0 2px;padding:8px 10px;gap:6px}
+    .shell{grid-template-columns:1fr;gap:16px;margin-top:16px}
+    .toc{
+      position:static;display:flex;gap:6px;overflow-x:auto;
+      padding:3px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+    }
+    .toc .t-label{display:none}
+    .toc a{
+      flex:none;display:flex;align-items:center;min-height:var(--tap);
+      padding:0 11px;border:1px solid var(--rule);white-space:nowrap;
+    }
+    .toc a:hover{border-bottom-color:var(--rule)}
+    .sec{margin-top:24px;scroll-margin-top:68px}
+    .compare{grid-template-columns:1fr;gap:10px}
+    .algo{padding:12px}
+    .eqs{gap:8px}
+    .eq{padding:10px 11px}
+  }
+
+  /* 表格自己的容器：600px 以下转卡片，列名写进每张卡片 */
+  @container (max-width:600px){
+    .tbl thead{display:none}
+    .tbl,.tbl tbody,.tbl tr,.tbl th,.tbl td{display:block;width:100%}
+    .tbl tr{
+      border:1px solid var(--rule);border-left:3px solid var(--accent);
+      padding:10px 12px 8px;margin:0 0 9px;background:var(--surface);
+    }
+    .tbl tbody th{font-size:1.02em;padding:0 0 5px;border:0}
+    .tbl td{
+      display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+      padding:4px 0;border-top:1px dashed var(--rule);
+      font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+    }
+    .tbl td::before{
+      content:attr(data-label);font-family:var(--font-mono);
+      font-size:10px;letter-spacing:.04em;color:var(--ink-muted);
+    }
+    .tbl caption{display:block;padding-top:4px}
+  }
+
+  @media (max-width:980px){
+    .workspace{grid-template-columns:minmax(0,1fr);padding:12px}
+    .panel{display:none}
+    .stage{padding:10px}
+    .controls .ctl-label,.controls .zoom{display:none}
+    input[type=range]{width:120px}
+  }
+  @media (max-width:560px){
+    .brand h1{display:none}
+    .topbar{padding:10px 12px}
+    .controls{gap:8px}
+    .seg button{padding:0 8px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <b>20 / MOBILE DEGRADE</b>
+    <h1>两种宽度，一套内容：手机上换掉版式，不删内容</h1>
+  </div>
+  <div class="controls">
+    <span class="ctl-label">视口宽度</span>
+    <div class="seg" role="group" aria-label="视口宽度">
+      <button type="button" data-w="375" aria-pressed="true">375 px</button>
+      <button type="button" data-w="1440" aria-pressed="false">1440 px</button>
+    </div>
+    <input id="w" type="range" min="320" max="1440" step="1" value="375" aria-label="视口宽度">
+    <output id="readout" for="w">375 px</output>
+    <span class="zoom" id="zoom">实际尺寸</span>
+  </div>
+</div>
+
+<div class="workspace">
+  <div class="stage" id="stage">
+    <div class="scaler" id="scaler">
+      <div class="frame-label" id="flabel"><b>375 × 720</b>　容器宽 375px</div>
+      <div class="viewport" id="viewport" role="region" aria-label="可切换宽度的示例页面">
+
+        <div class="page">
+          <p class="crumb">算法笔记 / 第 4 节</p>
+          <h2>三种排序算法的对比</h2>
+          <p class="standfirst">同一组数据，三种排法。左边是定位与代价，下面是一张四列实测表与两条递推式。宽度变化时，内容一条不少，只是换一种摆法。</p>
+
+          <div class="decision">
+            <b>当前触发</b>
+            <div class="chips d-wide">
+              <span class="chip">三栏并列</span>
+              <span class="chip">四列宽表</span>
+              <span class="chip">侧边目录</span>
+              <span class="chip">公式整行</span>
+              <span class="chip">无降级</span>
+            </div>
+            <div class="chips d-narrow">
+              <span class="chip">多栏：<strong>单列</strong></span>
+              <span class="chip">表格：<strong>卡片</strong></span>
+              <span class="chip">目录：<strong>顶部锚点</strong></span>
+              <span class="chip">字号：<strong>14px 与 800</strong></span>
+              <span class="chip">公式：<strong>不缩字号</strong></span>
+            </div>
+          </div>
+
+          <div class="shell">
+            <nav class="toc" aria-label="页内目录">
+              <p class="t-label">目录</p>
+              <a href="#compare"><span>01</span>三栏对比</a>
+              <a href="#table"><span>02</span>四列宽表</a>
+              <a href="#formula"><span>03</span>两条公式</a>
+              <a href="#note"><span>04</span>结论</a>
+            </nav>
+
+            <article>
+              <section class="sec" id="compare">
+                <div class="sec-head"><h3>三栏对比</h3><span>WIDTH 100%</span></div>
+                <div class="compare">
+                  <div class="algo">
+                    <span class="no">01 / 相邻交换</span>
+                    <h4>冒泡排序</h4>
+                    <p>每轮把一个最大值送到末端。写起来最短，交换次数最多。</p>
+                    <dl><dt>适合</dt><dd>几乎有序的小数组</dd><dt>代价</dt><dd>最坏 O(n²)</dd></dl>
+                  </div>
+                  <div class="algo">
+                    <span class="no">02 / 边读边插</span>
+                    <h4>插入排序</h4>
+                    <p>左手是已排好的牌，右手每次抽一张插进去。数据量小时常数最优。</p>
+                    <dl><dt>适合</dt><dd>增量到达的数据</dd><dt>代价</dt><dd>移动次数多</dd></dl>
+                  </div>
+                  <div class="algo">
+                    <span class="no">03 / 分半再合</span>
+                    <h4>归并排序</h4>
+                    <p>分到只剩一个元素，再两两合并。合并两个有序段只需一次扫描。</p>
+                    <dl><dt>适合</dt><dd>大数据量与稳定性</dd><dt>代价</dt><dd>额外 O(n) 空间</dd></dl>
+                  </div>
+                </div>
+              </section>
+
+              <section class="sec" id="table">
+                <div class="sec-head"><h3>四列宽表</h3><span>MIN 420PX</span></div>
+                <div class="tbl-wrap">
+                  <table class="tbl">
+                    <caption>n = 10⁴ 的随机整数，单位为毫秒；示例数据，仅用于比较量级。</caption>
+                    <thead>
+                      <tr><th scope="col">算法</th><th scope="col">平均时间</th><th scope="col">最坏时间</th><th scope="col">额外空间</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">冒泡排序</th>
+                        <td class="num" data-label="平均时间">1,180</td>
+                        <td class="num" data-label="最坏时间">2,360</td>
+                        <td class="num" data-label="额外空间">O(1)</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">插入排序</th>
+                        <td class="num" data-label="平均时间">620</td>
+                        <td class="num" data-label="最坏时间">1,240</td>
+                        <td class="num" data-label="额外空间">O(1)</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">归并排序</th>
+                        <td class="num" data-label="平均时间">14</td>
+                        <td class="num" data-label="最坏时间">16</td>
+                        <td class="num" data-label="额外空间">O(n)</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">快速排序</th>
+                        <td class="num" data-label="平均时间">11</td>
+                        <td class="num" data-label="最坏时间">890</td>
+                        <td class="num" data-label="额外空间">O(log n)</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="sec" id="formula">
+                <div class="sec-head"><h3>两条公式</h3><span>NO KATEX</span></div>
+                <div class="eqs">
+                  <div class="eq">
+                    <span class="tag">递推</span>
+                    <span>T(n)</span><span class="op">=</span>
+                    <span>2T</span><span>(</span>
+                    <span class="frac"><span>n</span><span>2</span></span>
+                    <span>)</span><span class="op">+</span><span>O(n)</span>
+                  </div>
+                  <div class="eq">
+                    <span class="tag">逆序对</span>
+                    <span>I(A)</span><span class="op">=</span>
+                    <span class="sum"><span class="lim">n-1</span><span class="sig">Σ</span><span class="lim">i=0</span></span>
+                    <span class="sum"><span class="lim">n-1</span><span class="sig">Σ</span><span class="lim">j=i+1</span></span>
+                    <span>[A<sub>i</sub></span><span class="op">&gt;</span><span>A<sub>j</sub>]</span>
+                  </div>
+                </div>
+                <p class="eq-note">行内公式与整块公式共用一套 HTML；窄容器下字号不缩，整块可横向滑动。</p>
+              </section>
+
+              <section class="sec" id="note">
+                <div class="sec-head"><h3>结论</h3><span>TAKEAWAY</span></div>
+                <p class="concl">数据量小于 <b>32</b> 时插入排序更快；超过 <b>10⁴</b> 且要求稳定时用归并；快速排序的平均常数最好，但最坏情况要单独兜底。</p>
+              </section>
+
+              <div class="page-foot">
+                <span>同一份 DOM / 两个断点</span>
+                <span>720 px 换版式 · 600 px 换表格</span>
+              </div>
+            </article>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <div class="stage-foot">
+      <span>版式断点 720 px</span>
+      <span>表格断点 600 px</span>
+      <span>只改容器宽度，样式全部由 @container 决定</span>
+    </div>
+  </div>
+
+  <aside class="panel" aria-label="降级决策">
+    <div class="panel-head"><b>降级决策</b><span>05 条</span></div>
+    <p class="panel-lead">框内顶部是实时读数；右侧是每条换法的依据与代价。宽度越小，换掉的条数越多。</p>
+    <ol class="dec-list">
+      <li class="dec">
+        <div class="dec-top"><span class="dec-idx">D1</span><span class="dec-loss">损失：无</span></div>
+        <div class="dec-pair"><span class="dec-from">三栏并排</span><span class="dec-to">单列纵向</span></div>
+        <p class="dec-why">375px 下每栏不足 130px，术语与公式会断成三行；纵向滚动比横向滚动更容易被接受。</p>
+      </li>
+      <li class="dec">
+        <div class="dec-top"><span class="dec-idx">D2</span><span class="dec-loss">损失：无</span></div>
+        <div class="dec-pair"><span class="dec-from">四列宽表</span><span class="dec-to">每行一张卡片</span></div>
+        <p class="dec-why">四列的最小可读宽约 420px，375px 必然横向溢出；列名写进每张卡片，表头不会丢。</p>
+      </li>
+      <li class="dec">
+        <div class="dec-top"><span class="dec-idx">D3</span><span class="dec-loss warn">损失：高亮不再常驻</span></div>
+        <div class="dec-pair"><span class="dec-from">侧边目录</span><span class="dec-to">顶部横向锚点</span></div>
+        <p class="dec-why">侧栏固定占 26% 宽度，正文只剩 279px；换成一行可横滑的锚点，位置信息让给内容。</p>
+      </li>
+      <li class="dec">
+        <div class="dec-top"><span class="dec-idx">D4</span><span class="dec-loss">损失：无</span></div>
+        <div class="dec-pair"><span class="dec-from">0.88rem 正文</span><span class="dec-to">0.92rem 与 800 字重</span></div>
+        <p class="dec-why">窄屏上 14px 的细字重会发虚；字号略升、字重加粗，行高从 1.48 提到 1.52。</p>
+      </li>
+      <li class="dec">
+        <div class="dec-top"><span class="dec-idx">D5</span><span class="dec-loss warn">损失：需横滑一次</span></div>
+        <div class="dec-pair"><span class="dec-from">公式整行</span><span class="dec-to">字号不缩，整块横滑</span></div>
+        <p class="dec-why">缩放会让上下标低于 10px；宁可让公式块单独横滑，也不把数学符号压成一团。</p>
+      </li>
+    </ol>
+    <p class="panel-foot">版式由 <code>@container (max-width:720px)</code> 切换，表格由 <code>@container (max-width:600px)</code> 切换。脚本只改视口宽度，不改任何样式。</p>
+  </aside>
+</div>
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var viewport = document.getElementById('viewport');
+  var scaler = document.getElementById('scaler');
+  var range = document.getElementById('w');
+  var readout = document.getElementById('readout');
+  var zoomOut = document.getElementById('zoom');
+  var flabel = document.getElementById('flabel');
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+  var current = parseInt(new URLSearchParams(location.search).get('w') || '375', 10);
+
+  function apply(px){
+    px = Math.max(320, Math.min(1440, px));
+    current = px;
+    var box = stage.getBoundingClientRect();
+    var availW = Math.max(320, box.width - 42);
+    var availH = Math.max(360, box.height - 58);
+    var zoom = Math.min(1, availW / px);
+    var h = Math.round(availH / zoom);
+
+    viewport.style.width = px + 'px';
+    viewport.style.height = h + 'px';
+    viewport.style.transform = 'scale(' + zoom + ')';
+    scaler.style.width = Math.round(px * zoom) + 'px';
+    scaler.style.height = Math.round(h * zoom) + 'px';
+
+    readout.textContent = px + ' px';
+    zoomOut.textContent = zoom < 0.999 ? Math.round(zoom * 100) + '% 缩放' : '实际尺寸';
+    flabel.innerHTML = '<b>' + px + ' × ' + h + '</b>　容器宽 ' + px + 'px';
+    range.value = px;
+    buttons.forEach(function(b){
+      b.setAttribute('aria-pressed', String(parseInt(b.dataset.w, 10) === px));
+    });
+  }
+
+  range.addEventListener('input', function(){ apply(parseInt(range.value, 10)); });
+  buttons.forEach(function(b){
+    b.addEventListener('click', function(){ apply(parseInt(b.dataset.w, 10)); });
+  });
+
+  var raf = 0;
+  window.addEventListener('resize', function(){
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(function(){ apply(current); });
+  });
+
+  apply(current);
+})();
+</script>
+</body>
+</html>

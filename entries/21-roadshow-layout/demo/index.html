@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>四屏路演：一句话、一个证据、一个动作 · 21</title>
+<style>
+  /* 取值逐字抄自 tokens/theme-academic-light.css，本页不新增色值。 */
+  :root{
+    --surface:#ffffff; --surface-sunken:#f3f5f7;
+    --ink:#14161c; --ink-muted:#6b7280; --ink-faint:#9aa1ad;
+    --rule:rgba(20,22,28,.12);
+    --accent:#1f4e79; --accent-hot:#263870; --on-accent:#ffffff;
+    --warn:#a93226; --ok:#1e7b4f;
+    --font-display:"Times New Roman","Songti SC","SimSun","Noto Serif CJK SC",serif;
+    --font-body:var(--font-display);
+    --font-mono:ui-monospace,"Cascadia Mono","Consolas",monospace;
+    --track:.18em;
+
+    /* 可调参数 */
+    --air:.42;          /* 留白比例，推动左右留白与列间距 */
+    --measure:27em;     /* 正文行宽，约 27 个汉字 */
+    --fs-hero:clamp(2.9rem,6.4vw,4.75rem);
+    --fs-h2:clamp(1.9rem,3.2vw,2.75rem);
+    --fs-body:clamp(1rem,.3vw + .95rem,1.15rem);
+    --fs-num:clamp(8.5rem,20vw,18rem);
+  }
+  *{box-sizing:border-box}
+  html{background:var(--surface);scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--surface);color:var(--ink);
+    font-family:var(--font-body);-webkit-font-smoothing:antialiased;
+  }
+
+  /* 滚动进度：只在支持滚动时间轴时出现 */
+  .bar{
+    position:fixed;left:0;top:0;z-index:40;width:100%;height:2px;
+    background:var(--accent);transform:scaleX(0);transform-origin:0 50%;
+  }
+  @supports (animation-timeline: scroll()){
+    .bar{animation:pbar linear both;animation-timeline:scroll(root block)}
+  }
+  @keyframes pbar{to{transform:scaleX(1)}}
+
+  .run{
+    position:fixed;left:7vw;top:22px;z-index:30;
+    display:flex;align-items:baseline;gap:14px;
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;
+    color:var(--ink-faint);text-transform:uppercase;
+  }
+  .run b{color:var(--accent);font-weight:500}
+  .run i{font-style:normal;color:var(--ink-faint)}
+
+  main{display:block}
+  .screen{
+    position:relative;min-height:100dvh;
+    padding:calc(var(--air) * 22vh) 7vw;
+    display:flex;flex-direction:column;justify-content:center;
+    border-bottom:1px solid var(--rule);
+  }
+  .screen:last-child{border-bottom:0}
+  .pn{
+    position:absolute;right:7vw;bottom:20px;
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;color:var(--ink-faint);
+  }
+
+  .kicker{
+    display:flex;align-items:center;gap:12px;margin:0;
+    font-family:var(--font-mono);font-size:10.5px;font-weight:500;
+    letter-spacing:.26em;color:var(--accent);text-transform:uppercase;
+  }
+  .kicker::before{content:"";width:26px;height:1px;background:var(--accent);flex:none}
+
+  /* 01 封面 */
+  .cover{
+    display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,.68fr);
+    gap:calc(var(--air) * 12vw);align-items:end;align-content:center;
+  }
+  .cover h1{
+    margin:22px 0 18px;max-width:11em;text-wrap:balance;
+    font-size:var(--fs-hero);line-height:1.06;font-weight:600;letter-spacing:-.012em;
+  }
+  .cover .sub{
+    margin:0;max-width:var(--measure);
+    font-size:var(--fs-body);line-height:1.8;color:var(--ink-muted);text-wrap:pretty;
+  }
+  .cover .meta{
+    margin-top:26px;font-family:var(--font-mono);font-size:10px;
+    letter-spacing:.1em;color:var(--ink-faint);
+  }
+  .cover .figure{border-left:1px solid var(--rule);padding-left:calc(var(--air) * 5vw);padding-bottom:4px}
+  .cover .figure b{
+    display:block;font-size:clamp(4rem,7.4vw,7rem);line-height:.95;font-weight:500;
+    color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+  }
+  .cover .figure span{
+    display:block;margin-top:14px;max-width:16em;
+    font-size:.88rem;line-height:1.7;color:var(--ink-muted);text-wrap:pretty;
+  }
+
+  /* 02 证据：一个数字占主导，三行解释同屏读完 */
+  .evidence{
+    display:grid;grid-template-columns:1.06fr .94fr;
+    gap:calc(var(--air) * 9vw);align-items:center;align-content:center;
+  }
+  .ev-num{padding-right:calc(var(--air) * 6vw);border-right:1px solid var(--rule)}
+  .ev-num .giant{
+    margin:3vh 0 2.4vh;font-size:var(--fs-num);line-height:.86;font-weight:500;
+    letter-spacing:-.035em;font-variant-numeric:tabular-nums;
+  }
+  .ev-num .giant span{font-size:.24em;letter-spacing:0;margin-left:.08em;color:var(--accent)}
+  .ev-num .cap{margin:0;max-width:15em;font-size:.95rem;line-height:1.65;color:var(--ink-muted)}
+  .ev-num .src{
+    margin:22px 0 0;padding-top:10px;border-top:1px solid var(--rule);
+    max-width:24em;font-family:var(--font-mono);font-size:9.5px;line-height:1.7;
+    letter-spacing:.04em;color:var(--ink-faint);
+  }
+  .ev-lines{display:grid;gap:22px;align-content:center}
+  .ev-line{
+    display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;
+    border-top:1px solid var(--rule);padding-top:15px;
+  }
+  .ev-line span{
+    padding-top:5px;font-family:var(--font-mono);font-size:9.5px;
+    letter-spacing:.14em;color:var(--accent);white-space:nowrap;
+  }
+  .ev-line p{margin:0;max-width:22em;font-size:var(--fs-body);line-height:1.8;text-wrap:pretty}
+
+  /* 03 对照 */
+  .compare h2{
+    margin:20px 0 0;max-width:16em;font-size:var(--fs-h2);
+    line-height:1.28;font-weight:600;letter-spacing:-.008em;
+  }
+  .cols{
+    display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--air) * 16vw);
+    margin-top:10vh;
+  }
+  .col{border-top:1px solid var(--ink);padding-top:20px}
+  .col:nth-child(2){border-top-color:var(--accent)}
+  .col h3{margin:0;font-size:1.18rem;font-weight:600;letter-spacing:.01em}
+  .col .n{
+    display:block;margin:18px 0 10px;font-size:clamp(2.4rem,4vw,3.4rem);
+    line-height:1;font-weight:500;color:var(--accent);font-variant-numeric:tabular-nums;
+  }
+  .col p{margin:0;max-width:24em;font-size:var(--fs-body);line-height:1.8;color:var(--ink-muted)}
+  .note{
+    position:absolute;left:7vw;bottom:20px;margin:0;
+    font-family:var(--font-mono);font-size:9.5px;
+    letter-spacing:.06em;color:var(--ink-faint);
+  }
+
+  /* 04 收束 */
+  .close p.line{
+    margin:24px 0 0;max-width:21em;
+    font-size:clamp(1.9rem,3.8vw,3rem);line-height:1.45;font-weight:500;letter-spacing:-.005em;
+  }
+  .action{
+    display:flex;gap:0;margin-top:9vh;border-top:1px solid var(--ink);
+    border-bottom:1px solid var(--rule);max-width:44em;
+  }
+  .action div{padding:18px 34px 20px 0;min-width:12em}
+  .action div + div{border-left:1px solid var(--accent);padding-left:34px;background:var(--accent);color:var(--on-accent)}
+  .action div + div span{color:var(--on-accent);opacity:.68}
+  .action span{
+    display:block;font-family:var(--font-mono);font-size:9.5px;
+    letter-spacing:.14em;color:var(--ink-faint);text-transform:uppercase;
+  }
+  .action b{display:block;margin-top:7px;font-size:1.06rem;font-weight:600}
+  .close .fin{
+    margin-top:7vh;font-family:var(--font-mono);font-size:9.5px;
+    letter-spacing:.08em;color:var(--ink-faint);
+  }
+
+  /* 4:3 投影：先收窄两列，关键内容留在中间 */
+  @media (max-aspect-ratio:4/3){
+    .cover{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:5vw}
+    .cover .figure b{font-size:clamp(3.4rem,7vw,5.4rem)}
+    .evidence{grid-template-columns:1fr 1fr}
+    .ev-num{padding-left:6vw;padding-right:3vw}
+    .cols{gap:7vw}
+  }
+  @media (max-width:720px){
+    .run{left:24px;top:16px;font-size:9px}
+    .screen{padding:12vh 24px 10vh}
+    .cover{grid-template-columns:1fr;align-items:start;gap:7vh}
+    .cover h1{max-width:9em}
+    .cover .figure{border-left:0;border-top:1px solid var(--rule);padding:18px 0 0}
+    .evidence{grid-template-columns:1fr;gap:6vh}
+    .ev-num{border-right:0;padding-right:0;border-bottom:1px solid var(--rule);padding-bottom:6vh}
+    .ev-lines{gap:16px}
+    .cols{grid-template-columns:1fr;gap:9vh;margin-top:7vh}
+    .action{flex-direction:column}
+    .action div{padding:16px 0}
+    .action div + div{border-left:0;border-top:1px solid var(--rule);padding-left:0}
+    .pn{right:24px}
+    .note{left:24px;bottom:14px;font-size:9px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .bar{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<div class="run"><b>21 / ROADSHOW</b><i>校园二手书流转</i><i>四屏版式示例</i></div>
+
+<main>
+  <section class="screen cover" id="cover">
+    <div>
+      <p class="kicker">01 封面</p>
+      <h1>旧书不该在毕业季<br>变成废纸</h1>
+      <p class="sub">校园二手书流转观察：四校区 1,240 份问卷，三个毕业季的回收称重记录。</p>
+      <p class="meta">2026 年春季 / 示例数据 / 四校区</p>
+    </div>
+    <div class="figure">
+      <b>68%</b>
+      <span>教材在毕业时被当作废纸卖出；其中 61% 的品相仍可再用。</span>
+    </div>
+    <footer class="pn">01 / 04</footer>
+  </section>
+
+  <section class="screen evidence" id="evidence">
+    <div class="ev-num">
+      <p class="kicker">02 证据</p>
+      <p class="giant">3.4<span>吨</span></p>
+      <p class="cap">每学期被当废纸处理的教材，四校区合计。</p>
+      <p class="src">示例数据：问卷 1,240 份与三场回收称重，2026 年 3 月。</p>
+      <footer class="pn">02 / 04</footer>
+    </div>
+    <div class="ev-lines">
+      <div class="ev-line">
+        <span>01 / 量</span>
+        <p>四校区一学期回收教材约 3.4 吨，其中 61% 品相仍可再用。</p>
+      </div>
+      <div class="ev-line">
+        <span>02 / 价</span>
+        <p>一本教材在四年里平均只转手 1.2 次，转手价是定价的 32%。</p>
+      </div>
+      <div class="ev-line">
+        <span>03 / 因</span>
+        <p>学生缺的不是意愿，是一个能当面验书、当场交书的固定地点。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen compare" id="compare">
+    <p class="kicker">03 对照</p>
+    <h2>同一本书，两种命运</h2>
+    <div class="cols">
+      <div class="col">
+        <h3>统一回收</h3>
+        <b class="n">0.8 次</b>
+        <p>书离开读者视线约 40 天。称重、打包、再分发，每一步的成本都高于书的残值。</p>
+      </div>
+      <div class="col">
+        <h3>点对点流转</h3>
+        <b class="n">2.4 次</b>
+        <p>价格由两个人商定，三天内回到课堂。书去了哪里，两个人彼此知道。</p>
+      </div>
+    </div>
+    <p class="note">版式注记：本屏只放两组数字与两句话，留白约一半，两列之间约 7vw。</p>
+    <footer class="pn">03 / 04</footer>
+  </section>
+
+  <section class="screen close" id="close">
+    <p class="kicker">04 收束</p>
+    <p class="line">一本书的第二次生命，<br>从有人愿意当面交给下一个人开始。</p>
+    <div class="action">
+      <div><span>时间与地点</span><b>周三 14:00 · 图书馆北门</b></div>
+      <div><span>报名入口</span><b>现场登记 · 名额 60</b></div>
+    </div>
+    <p class="fin">校园二手书流转 / 示例数据 / 2026</p>
+    <footer class="pn">04 / 04</footer>
+  </section>
+</main>
+</body>
+</html>

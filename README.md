@@ -8,7 +8,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| `entries/` | 10 个可复用资产。每条含可运行 demo、参数表、已知坑、能否进 PPTX |
+| `entries/` | 22 个可复用资产。每条含可运行 demo、参数表、已知坑、能否进 PPTX |
 | `tokens/` | 三套主题（学术白 / 编辑黑 / 墨青金），色值可溯源，换主题只需换一个 link |
 | `deck/` | 16:9 幻灯片骨架，八页覆盖封面到结语，可直接导出 PNG / PDF / PPTX |
 | `rules/` | PPTX 导出五条硬约束、版式解剖、反 AI slop 清单、新增条目规范 |
@@ -28,17 +28,21 @@
 
 见 [`CATALOG.md`](CATALOG.md)，按用途分组。机器索引用 [`index.json`](index.json)。
 
-当前十条：滚动镜头跟随、纸张着色器、六边形星球、XPBD 布料、工业 HUD、
-标本册骨架、deck 转场、展陈结构、纯 CSS 展柜、GPU 流体染料。
+当前二十二条：滚动镜头跟随、纸张着色器、六边形星球、XPBD 布料、工业 HUD、
+标本册骨架、deck 转场、无 WebGL 降级漫游、展陈结构、纯 CSS 展柜、GPU 流体染料、
+Gray-Scott 反应扩散、Verlet 挂轴、DFT 字形本轮、Karplus-Strong 弦、后期参数 CSS 等价、
+字形图集与竖排、大气天空与 AgX、画质档位、移动端降级、路演版式、学术汇报版式。
 
 ## 导出
 
 ```
-python deck/build/export.py all
+python deck/build/export.py all                # 整页贴图：PPT 保真，文字不可改
+python deck/build/export.py pptx-editable      # 文字可编辑：改字用这条
 ```
 
-八页、13.333in × 7.5in。PDF 与 PPTX 里的文字是位图，版式保真但不便改字；
-要可编辑文字，按 `rules/pptx-safe.md` 重写页面。这个取舍写在 `deck/README.md` 里。
+八页、13.333in × 7.5in。两条导出路径并存，不合并：`all` 出的 PDF 与 PPTX 与浏览器逐像素一致，
+但文字是位图；`pptx-editable` 的文字是真 run，版式按实测坐标冻结，约 95% 保真。
+取舍与映射表见 `rules/pptx-editable.md`。
 
 ## 约定
 

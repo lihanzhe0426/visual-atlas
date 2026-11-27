@@ -125,7 +125,7 @@ def export_pptx():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("target", choices=["png", "pdf", "pptx", "all"])
+    ap.add_argument("target", choices=["png", "pdf", "pptx", "pptx-editable", "all"])
     ap.add_argument("--theme", default="academic-light",
                     choices=["academic-light", "editorial-dark", "ink-navy"])
     args = ap.parse_args()
@@ -137,6 +137,15 @@ def main():
         export_pdf()
     if args.target in ("pptx", "all"):
         export_pptx()
+    if args.target == "pptx-editable":
+        # 与上面的整页贴图不是同一件事：这条路的文字可编辑，版式按实测坐标冻结。
+        # 两条并存，按场合选，不合并。
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        py = sys.executable
+        subprocess.run([py, os.path.join(here, "measure.py"), "--theme", args.theme], check=True)
+        subprocess.run([py, os.path.join(here, "build_pptx.py"), "--theme", args.theme], check=True)
+        subprocess.run([py, os.path.join(here, "verify_pptx.py")], check=True)
 
 
 if __name__ == "__main__":

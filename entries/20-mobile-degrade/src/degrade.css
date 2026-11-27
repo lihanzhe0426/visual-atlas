@@ -1,0 +1,88 @@
+/* degrade.css — 移动端降级的六条规则
+ *
+ * 从 demo/index.html 抽出，去掉页面外壳与视口模拟器。
+ * 用法：把这份样式与同结构的 HTML 一起贴走，父级加 container-type:inline-size。
+ * 色值全部走 tokens/ 的槽位，不在这里写死。
+ */
+
+/* 1. 父级声明容器。容器查询量的是内容盒，不含滚动条。 */
+.cq{ container-type:inline-size; }
+
+/* 2. 字号用容器单位平滑缩放，窄档有下限；不整体乘一个缩放系数。 */
+.cq .page{
+  font-size:clamp(14px,1.05cqw,16.5px);
+  line-height:1.65;
+}
+
+/* 3. 版式断点：三栏、侧栏、公式整行在这里换掉。 */
+.cq .shell{
+  display:grid;
+  grid-template-columns:166px minmax(0,1fr);
+  gap:34px;
+  align-items:start;
+}
+.cq .toc{ position:sticky; top:64px; }
+.cq .compare{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+
+@container (max-width:720px){
+  .page{ padding:24px 20px 34px; }
+
+  /* 三栏换单列 */
+  .shell{ grid-template-columns:1fr; gap:16px; }
+  .compare{ grid-template-columns:1fr; gap:10px; }
+
+  /* 侧栏换顶部横滑锚点；锚点最小 44px，跳转留出吸顶条高度 */
+  .toc{
+    position:static; display:flex; gap:6px; overflow-x:auto;
+    border-top:1px solid var(--rule); border-bottom:1px solid var(--rule);
+  }
+  .toc a{
+    flex:none; display:flex; align-items:center;
+    min-height:44px; padding:0 11px; border:1px solid var(--rule);
+    white-space:nowrap;
+  }
+  .sec{ scroll-margin-top:68px; }
+
+  /* 标题缩字号，但加字重补回识别度 */
+  .page h2{ font-weight:800; letter-spacing:.02em; }
+
+  /* 公式不缩字号，整块横滑 */
+  .eq{ overflow-x:auto; white-space:nowrap; }
+}
+
+/* 4. 表格自己的容器：比版式断点更早失效，两个断点互不牵连。 */
+.table-wrap{ container-type:inline-size; }
+
+@container (max-width:600px){
+  .tbl thead{ display:none; }
+  .tbl,.tbl tbody,.tbl tr,.tbl th,.tbl td{ display:block; width:100%; }
+
+  /* 一行一张卡片；列名从 data-label 回填，表头信息不丢 */
+  .tbl tr{
+    border:1px solid var(--rule);
+    border-left:3px solid var(--accent);
+    padding:10px 12px 8px; margin:0 0 9px;
+  }
+  .tbl tbody th{ border:0; padding:0 0 5px; }
+  .tbl td{
+    display:flex; justify-content:space-between; gap:14px;
+    padding:4px 0; border-top:1px dashed var(--rule);
+    font-variant-numeric:tabular-nums;
+  }
+  .tbl td::before{
+    content:attr(data-label);
+    font-size:10px; color:var(--ink-muted);
+  }
+}
+
+/* 5. 移动端高度与安全区。100dvh 跟着地址栏变，100vh 只作旧浏览器兜底。 */
+.screen{
+  min-height:100vh;
+  min-height:100dvh;
+  padding-bottom:calc(12px + env(safe-area-inset-bottom));
+}
+
+/* 6. 减少动效时不改版式，只取消过渡。 */
+@media (prefers-reduced-motion:reduce){
+  *{ transition:none !important; animation:none !important; }
+}

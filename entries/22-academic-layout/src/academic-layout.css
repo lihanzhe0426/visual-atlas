@@ -1,0 +1,122 @@
+/* academic-layout.css — 学术汇报页的骨架
+ *
+ * 从 demo/index.html 抽出，去掉具体文案与数据。
+ * 结构：刊头 / 摘要四行 / 方法（题项表 + 筛选漏斗）/ 样本表 / 引述 / 讨论（主张 + 限定）/ 文献。
+ * 与 21-roadshow-layout 的差别：这里不按屏切，按栏目铺；密度均匀，靠线、栏宽与口径注记建立可信度。
+ * 色值走 tokens/ 槽位，不在这里写死。
+ */
+
+:root{
+  /* 正文行宽：汉字约 1em，34em 即 34 字一行；超过 45 字时回行会丢行 */
+  --measure:34em;
+  /* 表格字号：小于 14px 时数字竖排比较会吃力，大于 16px 时五列表格会挤 */
+  --fs-table:.9375rem;
+  /* 题项行距：一行一题，行高太小会串行，太大一屏放不下六题 */
+  --item-row:46px;
+  /* 引述缩进：与正文字号、左侧细线一起降级，三件事缺一不可 */
+  --quote-indent:2.25rem;
+  /* 漏斗层级间距：条与条之间的缝，注释列与条同行对齐 */
+  --funnel-gap:8px;
+  /* 左栏宽：放栏目编号与旁注，窄屏时折到上方 */
+  --label-col:5.25em;
+}
+
+/* 栏目：左编号 + 右内容，中间一条通高的细线，读起来像页边批注 */
+.band{
+  position:relative;display:grid;grid-template-columns:var(--label-col) minmax(0,1fr);
+  gap:0 2.25rem;padding:3rem 0;border-top:1px solid var(--rule);
+  counter-increment:sec;
+}
+.band::before{
+  content:counter(sec,decimal-leading-zero);grid-column:1;grid-row:1;
+  font-family:var(--font-mono);font-size:.6875rem;letter-spacing:.16em;
+  color:var(--accent);text-align:right;line-height:2.4;
+}
+.band::after{
+  content:"";position:absolute;top:0;bottom:0;width:1px;
+  left:calc(var(--label-col) + 1.125rem);background:var(--rule);
+}
+.band > *{grid-column:2;min-width:0}
+
+/* 摘要：一行一句，标签窄列 + 陈述，行间用细线，不合并成一段 */
+.abs-item{
+  display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:0 1rem;
+  padding:.62rem 0;border-top:1px solid var(--rule);
+}
+.abs-item:first-child{border-top:0;padding-top:0}
+.abs-k{
+  font-family:var(--font-mono);font-size:.625rem;letter-spacing:.16em;
+  color:var(--ink-muted);padding-top:.55em;
+}
+
+/* 三线表：顶线、表头线、底线同为一档深线，数据行之间才是浅线 */
+table{
+  border-collapse:collapse;width:100%;font-size:var(--fs-table);line-height:1.6;
+  border-top:1px solid var(--ink-muted);
+}
+th,td{padding:.45rem .55rem;text-align:left;vertical-align:middle;border-bottom:1px solid var(--rule)}
+thead th{font-weight:700;border-bottom:1px solid var(--ink-muted);white-space:nowrap}
+tfoot th,tfoot td{
+  border-top:1px solid var(--ink-muted);border-bottom:1px solid var(--ink-muted);
+  font-weight:600;padding-top:.55rem;
+}
+.r{text-align:right}
+
+/* 题项行：编号、陈述、五级刻度、均值四段横排，一行读完一题 */
+.scale{table-layout:fixed}
+.scale col.c-id{width:3.4rem}
+.scale col.c-pick{width:3.4rem}
+.scale col.c-m{width:3.6rem}
+.scale thead th.lv{text-align:center;font-weight:400;font-size:.625rem;letter-spacing:0}
+.scale tbody td{height:var(--item-row)}
+.scale td.pick{text-align:center;padding:.2rem}
+.scale .dot{display:block;width:15px;height:15px;border:1px solid var(--ink-faint)}
+.scale input:checked + .dot{background:var(--accent);border-color:var(--accent)}
+
+/* 漏斗：条宽是百分比，剔除理由在右侧独立一列；不用 clip-path，文字不会被裁 */
+.funnel{counter-reset:step}
+.funnel li{
+  display:grid;grid-template-columns:minmax(0,1fr) 15.5em;gap:0 1.5rem;
+  align-items:center;margin-top:var(--funnel-gap);counter-increment:step;
+}
+.funnel li:first-child{margin-top:0}
+.f-bar{
+  display:flex;align-items:baseline;gap:.7rem;width:var(--w,100%);
+  padding:.5rem .7rem;border:1px solid var(--rule);background:var(--surface-sunken);
+}
+.f-bar::before{
+  content:"0" counter(step);font-family:var(--font-mono);font-size:.625rem;
+  letter-spacing:.1em;color:var(--ink-faint);
+}
+.f-bar .f-count{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.funnel li:last-child .f-bar{background:var(--surface);border-color:var(--accent)}
+
+/* 引述：缩进、字号、左侧细线三件事同时降级，读者不必读内容就知道不是本文判断 */
+.quote{
+  margin:1.2rem 0 0;padding:.1rem 0 .1rem var(--quote-indent);
+  border-left:1px solid var(--accent);
+}
+.quote blockquote{margin:0;font-size:1rem;line-height:2.05}
+.quote figcaption{margin-top:.5rem;font-size:.8125rem;color:var(--ink-muted)}
+
+/* 讨论：主张与限定同排并列，限定不进文末 */
+.claim-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 2rem}
+.claim-body{margin:0;font-size:1rem;line-height:2;max-width:var(--measure)}
+.limit{border-left:1px solid var(--rule);padding-left:1.1rem}
+.limit h4{
+  margin:.35rem 0 .3rem;font-family:var(--font-mono);font-size:.5625rem;
+  letter-spacing:.18em;font-weight:600;color:var(--ink-muted);
+}
+.limit p{margin:0;font-size:.8125rem;line-height:1.8;color:var(--ink-muted)}
+
+/* 窄屏：左栏折成一行标题，竖线撤掉 */
+@media (max-width:760px){
+  .band{grid-template-columns:minmax(0,1fr);gap:0}
+  .band::before{grid-column:1;grid-row:1;text-align:left;line-height:2;margin-bottom:.4rem}
+  .band::after{display:none}
+  .band > *{grid-column:1}
+  .funnel li{grid-template-columns:minmax(0,1fr);gap:.35rem 0}
+  .claim-grid{grid-template-columns:minmax(0,1fr);gap:.7rem 0}
+  .limit{border-left:0;border-top:1px solid var(--rule);padding:.6rem 0 0}
+  .scale col.c-pick{width:2.2rem}
+}

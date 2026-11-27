@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "id": "20-mobile-degrade",
+  "title": "同一份内容的两个断点：手机上换掉版式，不删内容",
+  "one_liner": "桌面版的三栏、四列宽表、侧边目录都排得下，进 375px 后每一样都开始挤：术语断成三行，表格横向溢出，目录吃掉四分之一宽度。",
+  "kind": "layout",
+  "depth": "baseline",
+  "tags": {
+    "technique": ["container-query", "type-scale", "safe-area", "degraded-fallback"],
+    "medium": ["css", "dom"],
+    "use_case": ["移动端适配"],
+    "visual_style": ["editorial", "diagrammatic"]
+  },
+  "when_to_use": [
+    "同一份内容要同时服务桌面展示与手机自读，不能维护两个版本",
+    "多栏、宽表、侧边目录在窄屏必然失效，但内容一条都不能删",
+    "需要把「为什么这样换」写进交付物，而不只是交一版移动端截图",
+    "单文件 HTML 演示页，不能引入响应式框架或构建链"
+  ],
+  "when_not_to_use": [
+    "移动端是独立产品，可以重写信息架构，不必保留桌面结构",
+    "内容以图为主，等比缩小即可，不需要重排",
+    "要求两端像素级一致的设计稿交付，容器查询的自由度会制造差异",
+    "目标浏览器低于 Chrome 105 / Safari 16，容器查询整组失效"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 44,
+    "runtime_kb": 27,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 105+ / Safari 16+（container-type、@container、cqw）；换成 @media 后退到 Chrome 90+"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S09",
+    "author": "李翰哲",
+    "note": "主件为 sources/originals/bfsu-linear-algebra-sp-v2.html，同时逐条对照 S10 的 bfsu-linear-algebra-sp-mobile.html。表格转卡片、顶部锚点条与公式块横滑为本次重写；S09/S10 中对应的是两栏战斗区、关卡胶囊与行内矩阵。"
+  },
+  "params": [
+    {
+      "name": "viewport.breakpoint",
+      "type": "number",
+      "default": 720,
+      "range": "560–900px",
+      "effect": "版式切换断点：以上保留侧边目录与三栏，以下切成单列与顶部锚点。容器查询量的是内容盒，滚动条占 12px，实际窗口约 744px 才切回桌面"
+    },
+    {
+      "name": "table.breakpoint",
+      "type": "number",
+      "default": 600,
+      "range": "480–720px",
+      "effect": "表格自身的容器断点。低于该值时四列表格转成每行一张卡片；高于它时表格保留，即使外层已经是单列"
+    },
+    {
+      "name": "table.cardify-cols",
+      "type": "number",
+      "default": 4,
+      "range": "3–6 列",
+      "effect": "卡片化判据：列数达到该值就不再压缩列宽，直接转卡片。三列表在 600px 下还能读，四列的最小可读宽约 420px"
+    },
+    {
+      "name": "type.narrow-floor",
+      "type": "number",
+      "default": 14,
+      "range": "13–16px",
+      "effect": "窄容器正文的下限，约为桌面 16.5px 的 0.85。再往下上下标与表格数字会糊；demo 在窄档同时把标题字重从 700 提到 800，原件对应的是行高从 1.48 提到 1.52"
+    },
+    {
+      "name": "toc.form",
+      "type": "string",
+      "default": "anchor-strip",
+      "range": "sticky / anchor-strip / drawer",
+      "effect": "目录形态。sticky 是桌面侧栏，anchor-strip 是一行可横滑的锚点，drawer 收进顶部按钮；三者的位置信息量依次递减"
+    },
+    {
+      "name": "tap.target",
+      "type": "number",
+      "default": 44,
+      "range": "40–48px",
+      "effect": "窄容器下目录锚点与按钮的最小高度。原件桌面档是 30px，移动档提到 36–48px；低于 40px 时拇指误触明显"
+    }
+  ],
+  "pitfalls": [
+    "移动端用 100vh 会被展开的地址栏截掉一截，底部按钮压到屏幕外；用 100dvh 并给底部留 env(safe-area-inset-bottom)。桌面用 100vh 没问题，别为了统一把它删掉。",
+    "表格转卡片后表头消失，读者不知道每行数字是什么。列名必须写进每个单元格（data-label）再用 content:attr(data-label) 显示，thead 才能安全隐藏；不能靠视觉顺序猜。",
+    "container-type 要写在被查询元素的父级。写在查询目标自身时，查的是它的内部而不是它的宽度；container-type:size 还要求盒子有确定高度，否则高度按 0 算，max-height 永远命中。",
+    "容器查询量的是内容盒，不含滚动条。721px 的视口减去 12px 滚动条只剩 709px，仍然命中 720px 的窄档；断点要预留 16px，或用 scrollbar-gutter:stable 把滚动条位置固定。",
+    "100vw 包含滚动条宽度，页面一出现纵向滚动条就多出 15px 横向溢出；用 width:100% 或 100%，不要用 100vw 做满宽。",
+    "窄屏把目录换成 sticky 吸顶条后，锚点跳转会把小节标题送到吸顶条底下。scroll-margin-top 必须等于吸顶条高度，否则每次跳转都少看一行标题。",
+    "为了卡片视图再复制一份 DOM，会让朗读顺序、打印和搜索都出现重复内容；一份 DOM 用 display 切换，卡片模式只改 display 与 ::before 的列名。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "版式随容器宽度变化，PPTX 没有可拖动的视口",
+      "切换过程本身是演示的一部分，静态页只能给两个端点",
+      "两个端点的版式都能截成图讲清，损失可控"
+    ],
+    "fallback": "分别截 1440 与 375 两张，并列放置，在中间标出五条换法（多栏、表格、目录、字号、公式）。切换动作不承诺，用两张静帧代替。"
+  },
+  "variants": [
+    {
+      "name": "纯媒体查询版",
+      "description": "把 @container 换成 @media，只在页面自身变窄时生效。适合独立页面，不适合嵌进可变宽度的容器或分栏预览。"
+    },
+    {
+      "name": "抽屉目录版",
+      "description": "顶部锚点条换成 details 抽屉，点开后纵向列出小节。省一行高度，但多一次展开动作。"
+    },
+    {
+      "name": "表格保留版",
+      "description": "列数降到 3 列，600px 断点下仍保留表格，只压缩内边距与字号。适合数字需要横向对齐阅读的场景。"
+    }
+  ],
+  "related": ["06-specimen-shell"]
+}
