@@ -55,6 +55,39 @@ def check(rec, copy_abs, orig_abs):
     return problems
 
 
+def check_companions(rec):
+    """校验台账里登记的关联文件（companions）是否在仓库内且字节一致。"""
+    problems = []
+    base = os.path.dirname(os.path.join(ROOT, rec["repo_path"].replace("/", os.sep)))
+    for c in rec.get("companions", []):
+        p = os.path.join(base, c["name"])
+        if not os.path.exists(p):
+            problems.append("关联文件缺失：%s" % p)
+            continue
+        if os.path.getsize(p) != c["bytes"]:
+            problems.append("关联文件 %s 字节数不符" % c["name"])
+        elif sha256(p) != c["sha256"]:
+            problems.append("关联文件 %s SHA-256 不符" % c["name"])
+    return problems
+
+
+def check_remote(rec, copy_abs):
+    """远程来源没有本地原件可比，只验仓库侧副本与关联文件。
+
+    这类条目的 source_root 在网址上，双向校验无从谈起；把它单独分出来，
+    而不是放宽 check() 的判据——否则本地原件真的丢了也会被同一段代码放过。
+    """
+    problems = []
+    if not os.path.exists(copy_abs):
+        return ["副本缺失：%s" % copy_abs]
+    if os.path.getsize(copy_abs) != rec["bytes"]:
+        problems.append("副本字节数 %d 与台账 %d 不符" % (os.path.getsize(copy_abs), rec["bytes"]))
+    elif sha256(copy_abs) != rec["sha256"]:
+        problems.append("副本 SHA-256 与台账不符")
+    problems.extend(check_companions(rec))
+    return problems
+
+
 def run_negative_sample():
     """把一个字节改坏，校验器必须报错。返回 True 表示校验器有效。"""
     with open(MANIFEST, encoding="utf-8") as f:
@@ -106,15 +139,22 @@ def main():
     failures = 0
     for rec in targets:
         copy_abs = os.path.join(ROOT, rec["repo_path"].replace("/", os.sep))
-        orig_abs = os.path.join(manifest["source_root"], rec["original_name"])
-        problems = check(rec, copy_abs, orig_abs)
+        is_remote = str(rec.get("origin", "")).startswith("http")
+        if is_remote:
+            problems = check_remote(rec, copy_abs)
+            note = "（远程来源，仅验仓库侧）"
+        else:
+            orig_abs = os.path.join(manifest["source_root"], rec["original_name"])
+            problems = check(rec, copy_abs, orig_abs)
+            problems.extend(check_companions(rec))
+            note = ""
         if problems:
             failures += 1
             print("FAIL  %s  %s" % (rec["id"], rec["title"]))
             for p in problems:
                 print("        - " + p)
         else:
-            print("ok    %s  %-34s %d B" % (rec["id"], os.path.basename(rec["repo_path"]), rec["bytes"]))
+            print("ok    %s  %-34s %d B%s" % (rec["id"], os.path.basename(rec["repo_path"]), rec["bytes"], note))
 
     print("\n%d/%d 通过" % (len(targets) - failures, len(targets)))
     return 0 if failures == 0 else 1

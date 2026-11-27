@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "id": "17-glyph-atlas",
+  "title": "字形图集与竖排写字",
+  "one_liner": "要在 3D 场景里铺满文字，是给每个字建网格，还是先把字排成一张图？",
+  "kind": "effect",
+  "depth": "deep",
+  "tags": {
+    "technique": ["glyph-atlas", "writing-mode", "css-property", "mask-image"],
+    "medium": ["canvas2d", "css", "svg"],
+    "use_case": ["沉浸式展陈", "长页叙事"],
+    "visual_style": ["ink", "editorial"]
+  },
+  "when_to_use": [
+    "文字要跟着场景走（贴在曲面、跟着镜头移动、做体积感），逐字建 DOM 会卡",
+    "需要中英混排、字号多变，且要求字形边缘在缩放时仍然清楚",
+    "竖排是内容本身的要求（诗词、题跋、日文排版），不是装饰"
+  ],
+  "when_not_to_use": [
+    "文字是正文，需要选中、复制、被搜索引擎读到时——图集里的字是像素，不是文本",
+    "字数不确定且很长，图集会被撑到第二张、第三张，管理成本超过收益",
+    "只需要静态排版，直接 `writing-mode` 就够，不必上图集"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": ["系统衬线（Songti SC / SimSun / serif）"]
+  },
+  "size": {
+    "entry_kb": 30,
+    "runtime_kb": 30,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "任何能跑 Canvas2D 与 CSS 自定义属性的浏览器（Chrome 85+ / Safari 16.4+）"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S07",
+    "author": "见 sources/manifest.json",
+    "note": "图集部分取 S07 的字形贴图思路；竖排写字取 S06 的 @property + mask-image 写法"
+  },
+  "params": [
+    {
+      "name": "图集格子尺寸",
+      "type": "number",
+      "default": 44,
+      "range": "28–64 px",
+      "effect": "每格边长；格子小于字号时字会被切边，大于字号两倍时浪费显存"
+    },
+    {
+      "name": "字号",
+      "type": "number",
+      "default": 34,
+      "range": "18–60 px",
+      "effect": "渲染到图集时的实际字号；它与格子尺寸的比值决定留白，也决定缩小取样时的清晰度"
+    },
+    {
+      "name": "字体族",
+      "type": "enum",
+      "default": "serif",
+      "range": "serif / sans / mono",
+      "effect": "换字体等于换一套字形轮廓；等宽体在竖排里会让字距突然变大"
+    },
+    {
+      "name": "图集最大宽度",
+      "type": "enum",
+      "default": "512",
+      "range": "256 / 512 / 1024 px",
+      "effect": "超过就换第二张图集；多张图集意味着绘制时要按字符查表切换纹理"
+    },
+    {
+      "name": "取样进度",
+      "type": "number",
+      "default": 28,
+      "range": "0–28 字",
+      "effect": "演示「按 UV 把图集里的字一个个取回来拼成一行」的过程，逐个增加"
+    },
+    {
+      "name": "写字进度",
+      "type": "number",
+      "default": 58,
+      "range": "0–100",
+      "effect": "驱动 `--p`，控制竖排文字被 mask 露出的比例；0 时整列不可见"
+    },
+    {
+      "name": "写字动画时长",
+      "type": "number",
+      "default": 2400,
+      "range": "900–4000 ms",
+      "effect": "一行写完用多久；超过 3 秒时读者会以为页面卡住"
+    },
+    {
+      "name": "竖排栅格宽度",
+      "type": "number",
+      "default": 42,
+      "range": "30–46 px",
+      "effect": "每列宽度，决定竖排的疏密；小于字号时会挤成一条线"
+    }
+  ],
+  "pitfalls": [
+    "图集尺寸取 2 的幂才方便生成 mipmap。非 2 的幂时缩小时只能靠双线性，字边缘会出现爬行感。",
+    "中文字形高度不一致。按每个字的实际包围盒分格，基线会逐格跳动；必须按字体的 ascent/descent 统一格子，再在格内居中。",
+    "`@property` 没有注册时 `--p` 不参与插值，动画会瞬间跳到终值而不是逐帧推进。注册时要写 `syntax: '<number>'` 与 `inherits: false`。",
+    "竖排模式下 `mask-image: linear-gradient(to bottom)` 的方向要跟着 `writing-mode` 翻转，否则「从上往下写」会变成从下往上冒。",
+    "没乘 `devicePixelRatio` 时，图集在高分屏上按 CSS 像素渲染，贴回去就糊一层；正确做法是 canvas 尺寸乘 DPR、样式尺寸不变。",
+    "把图集图当普通图片缩放，字会发灰。取字时要按整数像素对齐 UV，半像素偏移会采样到邻格的边缘。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "写字动画依赖 CSS 自定义属性插值，导出后是静态帧",
+      "图集本身是一张带格线与 UV 标注的图，适合截成示意图讲解，不适合搬进 PPT 当版式"
+    ],
+    "fallback": "截三张：图集全貌（带格线）、取字拼行到一半、竖排写完整列；正文配一句「图集把 N 个字压进一张纹理，绘制时只改 UV」"
+  },
+  "variants": [
+    "逐字符 SDF：每个字预生成有向距离场，缩放任意倍都清晰，代价是生成慢、图集更占空间",
+    "只做竖排写字不做图集：纯 CSS，二十行搞定，适合正文型页面"
+  ],
+  "related": ["02-paper-wgsl", "06-specimen-shell"]
+}

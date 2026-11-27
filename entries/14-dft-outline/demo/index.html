@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>傅里叶轮廓 · 双钩与填墨</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-ink-navy.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font: 14px/1.7 var(--font-body);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 336px; height: 100vh; }
+
+  .stage { position: relative; min-width: 0; background: var(--surface-sunken); }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 60% at 50% 46%, transparent 40%, color-mix(in srgb, var(--surface-sunken) 78%, transparent) 100%);
+  }
+
+  .panel {
+    position: relative;
+    z-index: 2;
+    padding: 30px 26px 34px;
+    background: var(--surface);
+    border-left: 1px solid var(--rule);
+    overflow-y: auto;
+  }
+  .eyebrow {
+    margin: 0 0 10px;
+    font: 11px/1 var(--font-mono);
+    letter-spacing: var(--track-caps);
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 { margin: 0 0 10px; font: 24px/1.3 var(--font-display); letter-spacing: 0.04em; }
+  .lede { margin: 0 0 24px; color: var(--ink-muted); font-size: 13px; line-height: 1.85; }
+
+  .field { display: block; margin-bottom: 18px; }
+  .field-k {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 7px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    letter-spacing: 0.03em;
+  }
+  .field-k b { font: 13px/1 var(--font-mono); color: var(--accent-hot); font-weight: 400; }
+
+  input[type="text"], select {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    font: 16px/1.4 var(--font-display);
+    outline: none;
+  }
+  select { font: 13px/1.4 var(--font-body); }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 1px;
+    background: var(--rule);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 11px;
+    height: 11px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 0;
+  }
+  input[type="range"]:focus-visible { outline: 1px solid var(--accent-hot); outline-offset: 4px; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--rule); }
+  .seg button {
+    padding: 7px 0;
+    background: transparent;
+    border: 0;
+    color: var(--ink-muted);
+    font: 13px/1.4 var(--font-body);
+    letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--rule); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -4px 0 18px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+  .check input { accent-color: var(--accent); }
+
+  .hint { margin: -10px 0 18px; font-size: 11px; line-height: 1.6; color: var(--ink-faint); }
+
+  .stats {
+    margin: 22px 0 0;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--rule);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 10px;
+  }
+  .stats div { display: flex; flex-direction: column; gap: 2px; }
+  .stats dt { font-size: 11px; color: var(--ink-faint); letter-spacing: 0.04em; }
+  .stats dd { margin: 0; font: 15px/1.2 var(--font-mono); color: var(--accent-hot); }
+  .foot { margin: 14px 0 0; font-size: 11px; line-height: 1.7; color: var(--ink-faint); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 56vh) 1fr; }
+    .panel { border-left: 0; border-top: 1px solid var(--rule); }
+    body { overflow: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage"><canvas id="c"></canvas></section>
+
+  <aside class="panel">
+    <p class="eyebrow">S06 · 丁 永</p>
+    <h1>傅里叶轮廓</h1>
+    <p class="lede">一个字的笔画先被拆成若干闭合轮廓，再做离散傅里叶变换。只留下振幅最大的 K 个分量，图形就由 K 个圆叠加回来：K 小像符号，K 大才长出笔锋。</p>
+
+    <label class="field">
+      <span class="field-k">字形</span>
+      <input id="word" type="text" value="永" maxlength="2" spellcheck="false" autocomplete="off">
+    </label>
+    <p class="hint">内置折线：永 山 水 口 十。其余字形走画布取轮廓。</p>
+
+    <div class="field">
+      <span class="field-k">保留谐波 K <b id="kv">12</b></span>
+      <input id="k" type="range" min="1" max="200" step="1" value="12">
+    </div>
+
+    <div class="field">
+      <span class="field-k">渲染模式</span>
+      <div class="seg" id="mode">
+        <button type="button" data-v="hook" aria-pressed="true">双钩</button>
+        <button type="button" data-v="fill" aria-pressed="false">填墨</button>
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="field-k">采样点数（全部轮廓合计）</span>
+      <select id="samples">
+        <option value="512">512</option>
+        <option value="1024" selected>1024</option>
+        <option value="2048">2048</option>
+      </select>
+    </label>
+
+    <label class="check"><input id="twiddle" type="checkbox" checked> 共享旋转因子表</label>
+
+    <div class="field">
+      <span class="field-k">线宽 <b id="lwv">1.6</b></span>
+      <input id="lw" type="range" min="0.8" max="3.4" step="0.1" value="1.6">
+    </div>
+
+    <div class="field">
+      <span class="field-k">轮廓平滑 <b id="smv">0.35</b></span>
+      <input id="sm" type="range" min="0" max="1" step="0.05" value="0.35">
+    </div>
+
+    <dl class="stats">
+      <div><dt>原始点数</dt><dd id="s-n">待算</dd></div>
+      <div><dt>保留谐波</dt><dd id="s-k">待算</dd></div>
+      <div><dt>重建误差</dt><dd id="s-rms">待算</dd></div>
+      <div><dt>分析耗时</dt><dd id="s-t">待算</dd></div>
+    </dl>
+    <p class="foot">误差是等距重采样点上的均方根位移，单位取 1000 格坐标系。灰线为原始轮廓，亮线为重建结果。</p>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('c');
+  var cx = cv.getContext('2d');
+
+  /* ── 内置笔画折线：1000 格坐标系，y 向下，w 为笔宽 ── */
+  var GLYPHS = {
+    '永': [
+      { w: 36, p: [[470, 150], [500, 226]] },
+      { w: 30, p: [[332, 300], [560, 300], [478, 396]] },
+      { w: 34, p: [[500, 250], [500, 650], [456, 702]] },
+      { w: 26, p: [[312, 470], [442, 404]] },
+      { w: 30, p: [[450, 430], [302, 662]] },
+      { w: 24, p: [[574, 340], [636, 406]] },
+      { w: 34, p: [[540, 470], [700, 700]] }
+    ],
+    '山': [
+      { w: 30, p: [[332, 380], [332, 662]] },
+      { w: 36, p: [[500, 300], [500, 702]] },
+      { w: 30, p: [[668, 398], [668, 662]] },
+      { w: 32, p: [[310, 662], [692, 662]] }
+    ],
+    '水': [
+      { w: 34, p: [[500, 292], [500, 690], [452, 742]] },
+      { w: 26, p: [[444, 392], [320, 470]] },
+      { w: 30, p: [[444, 432], [312, 650]] },
+      { w: 34, p: [[546, 424], [700, 702]] }
+    ],
+    '口': [
+      { w: 34, p: [[342, 322], [658, 322]] },
+      { w: 34, p: [[658, 322], [658, 678]] },
+      { w: 34, p: [[658, 678], [342, 678]] },
+      { w: 34, p: [[342, 678], [342, 322]] }
+    ],
+    '十': [
+      { w: 36, p: [[500, 292], [500, 708]] },
+      { w: 34, p: [[312, 470], [688, 470]] }
+    ]
+  };
+
+  function strokeList(text) {
+    var chars = Array.prototype.slice.call(text).slice(0, 2);
+    if (!chars.length) return null;
+    var allBuiltin = chars.every(function (c) { return GLYPHS[c]; });
+    if (!allBuiltin) return null;
+    var out = [];
+    chars.forEach(function (ch, i) {
+      var k = chars.length === 1 ? 1 : 0.54;
+      var ox = chars.length === 1 ? 0 : (i === 0 ? 22 : 470);
+      var oy = chars.length === 1 ? 0 : 226;
+      GLYPHS[ch].forEach(function (st) {
+        out.push({
+          w: st.w * k,
+          p: st.p.map(function (q) { return [q[0] * k + ox, q[1] * k + oy]; })
+        });
+      });
+    });
+    return out;
+  }
+
+  /* ── 栅格化：笔画折线，或系统字形。取轮廓都从这张掩膜开始 ── */
+  var RASTER = 320;
+  function rasterize(strokes, text) {
+    var c = document.createElement('canvas');
+    c.width = c.height = RASTER;
+    var g = c.getContext('2d');
+    g.fillStyle = '#000';
+    g.strokeStyle = '#000';
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    var s = RASTER / 1000;
+
+    if (strokes) {
+      strokes.forEach(function (st) {
+        g.lineWidth = Math.max(2.2, st.w * s);
+        g.beginPath();
+        st.p.forEach(function (q, i) { i ? g.lineTo(q[0] * s, q[1] * s) : g.moveTo(q[0] * s, q[1] * s); });
+        g.stroke();
+      });
+    } else {
+      var chars = Array.prototype.slice.call(text).slice(0, 2);
+      var fam = getComputedStyle(document.body).fontFamily;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      if (chars.length === 1) {
+        g.font = '700 ' + Math.round(RASTER * 0.78) + 'px ' + fam;
+        g.fillText(chars[0], RASTER / 2, RASTER * 0.52);
+      } else {
+        g.font = '700 ' + Math.round(RASTER * 0.5) + 'px ' + fam;
+        g.fillText(chars[0], RASTER * 0.27, RASTER * 0.5);
+        g.fillText(chars[1], RASTER * 0.73, RASTER * 0.5);
+      }
+    }
+    return g.getImageData(0, 0, RASTER, RASTER);
+  }
+
+  /* ── 行进方块：从 1 位掩膜里取出闭合轮廓的点串 ── */
+  function traceMask(data, W, H) {
+    function inside(x, y) {
+      if (x < 0 || y < 0 || x >= W || y >= H) return 0;
+      return data[(y * W + x) * 4 + 3] > 120 ? 1 : 0;
+    }
+    var segs = [];
+    for (var y = -1; y < H; y++) {
+      for (var x = -1; x < W; x++) {
+        var tl = inside(x, y), tr = inside(x + 1, y), br = inside(x + 1, y + 1), bl = inside(x, y + 1);
+        var idx = (tl << 3) | (tr << 2) | (br << 1) | bl;
+        if (idx === 0 || idx === 15) continue;
+        var T = [x + 0.5, y], R = [x + 1, y + 0.5], B = [x + 0.5, y + 1], L = [x, y + 0.5];
+        switch (idx) {
+          case 1: segs.push([L, B]); break;
+          case 2: segs.push([B, R]); break;
+          case 3: segs.push([L, R]); break;
+          case 4: segs.push([T, R]); break;
+          case 5: segs.push([T, L], [B, R]); break;
+          case 6: segs.push([T, B]); break;
+          case 7: segs.push([T, L]); break;
+          case 8: segs.push([T, L]); break;
+          case 9: segs.push([T, B]); break;
+          case 10: segs.push([T, R], [L, B]); break;
+          case 11: segs.push([T, R]); break;
+          case 12: segs.push([L, R]); break;
+          case 13: segs.push([B, R]); break;
+          case 14: segs.push([L, B]); break;
+        }
+      }
+    }
+
+    var key = function (p) { return Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2); };
+    var adj = new Map();
+    segs.forEach(function (s, i) {
+      s.forEach(function (p) {
+        var k = key(p), a = adj.get(k);
+        if (!a) { a = []; adj.set(k, a); }
+        a.push(i);
+      });
+    });
+
+    var used = new Uint8Array(segs.length);
+    var loops = [];
+    for (var i = 0; i < segs.length; i++) {
+      if (used[i]) continue;
+      used[i] = 1;
+      var pts = [segs[i][0].slice(), segs[i][1].slice()];
+      var cur = segs[i][1];
+      for (var guard = 0; guard <= segs.length + 4; guard++) {
+        var cand = adj.get(key(cur)) || [];
+        var nxt = -1;
+        for (var j = 0; j < cand.length; j++) { if (!used[cand[j]]) { nxt = cand[j]; break; } }
+        if (nxt < 0) break;
+        used[nxt] = 1;
+        var s2 = segs[nxt];
+        var other = key(s2[0]) === key(cur) ? s2[1] : s2[0];
+        if (key(other) === key(pts[0])) { break; }
+        pts.push(other.slice());
+        cur = other;
+      }
+      if (pts.length > 10) loops.push(pts);
+    }
+    return loops;
+  }
+
+  function shoelace(pts) {
+    var a = 0;
+    for (var i = 0, n = pts.length; i < n; i++) {
+      var p = pts[i], q = pts[(i + 1) % n];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a / 2;
+  }
+
+  /* 等弧长重采样：每个环独立闭合，采样数按周长分配 */
+  function resample(pts, n) {
+    var closed = pts.concat([pts[0]]);
+    var cum = [0], total = 0;
+    for (var i = 1; i < closed.length; i++) {
+      total += Math.hypot(closed[i][0] - closed[i - 1][0], closed[i][1] - closed[i - 1][1]);
+      cum.push(total);
+    }
+    var xs = new Float64Array(n), ys = new Float64Array(n);
+    var seg = 1;
+    for (var k = 0; k < n; k++) {
+      var target = total * k / n;
+      while (seg < cum.length - 1 && cum[seg] < target) seg++;
+      var a = closed[seg - 1], b = closed[seg];
+      var len = cum[seg] - cum[seg - 1] || 1;
+      var f = Math.min(1, Math.max(0, (target - cum[seg - 1]) / len));
+      xs[k] = a[0] + (b[0] - a[0]) * f;
+      ys[k] = a[1] + (b[1] - a[1]) * f;
+    }
+    return { xs: xs, ys: ys, n: n, perim: total };
+  }
+
+  function smoothLoop(xs, ys, win) {
+    if (win < 3) return;
+    var n = xs.length, half = win >> 1;
+    var ox = new Float64Array(n), oy = new Float64Array(n);
+    for (var i = 0; i < n; i++) {
+      var sx = 0, sy = 0;
+      for (var j = -half; j <= half; j++) {
+        var k = (i + j + n) % n;
+        sx += xs[k]; sy += ys[k];
+      }
+      ox[i] = sx / win; oy[i] = sy / win;
+    }
+    xs.set(ox); ys.set(oy);
+  }
+
+  /* ── DFT：x 与 y 各自展开，每个频次带一组 sin/cos 系数 ──
+     复数谱只取 k ≥ 0 会丢掉负频，闭合曲线会被压成几个椭圆，
+     所以这里用实数形式：(ax·cos + bx·sin, ay·cos + by·sin)。 */
+  function analyse(loop, shared) {
+    var n = loop.n, xs = loop.xs, ys = loop.ys;
+    var cosT = null, sinT = null;
+    if (shared) {
+      cosT = new Float64Array(n);
+      sinT = new Float64Array(n);
+      for (var i = 0; i < n; i++) {
+        cosT[i] = Math.cos(2 * Math.PI * i / n);
+        sinT[i] = Math.sin(2 * Math.PI * i / n);
+      }
+    }
+    var x0 = 0, y0 = 0;
+    for (var q = 0; q < n; q++) { x0 += xs[q]; y0 += ys[q]; }
+    loop.x0 = x0 / n;
+    loop.y0 = y0 / n;
+
+    var half = n >> 1;
+    var terms = [];
+    for (var k = 1; k <= half; k++) {
+      var ax = 0, bx = 0, ay = 0, by = 0;
+      for (var t = 0; t < n; t++) {
+        var c, s;
+        if (shared) { var idx = (k * t) % n; c = cosT[idx]; s = sinT[idx]; }
+        else { var a = 2 * Math.PI * k * t / n; c = Math.cos(a); s = Math.sin(a); }
+        ax += xs[t] * c; bx += xs[t] * s;
+        ay += ys[t] * c; by += ys[t] * s;
+      }
+      ax *= 2 / n; bx *= 2 / n; ay *= 2 / n; by *= 2 / n;
+      terms.push({ f: k, ax: ax, bx: bx, ay: ay, by: by,
+        amp: Math.hypot(ax, bx, ay, by) });
+    }
+    terms.sort(function (a, b) { return b.amp - a.amp; });
+    loop.terms = terms;
+    loop.cos = cosT;
+    loop.sin = sinT;
+  }
+
+  function reconstruct(loop, K) {
+    var n = loop.n, terms = loop.terms, T = Math.min(K, terms.length);
+    var xs = new Float64Array(n), ys = new Float64Array(n);
+    var cosT = loop.cos, sinT = loop.sin;
+    for (var t = 0; t < n; t++) {
+      var x = loop.x0, y = loop.y0;
+      for (var j = 0; j < T; j++) {
+        var tm = terms[j], c, s;
+        if (cosT) { var idx = (tm.f * t) % n; c = cosT[idx]; s = sinT[idx]; }
+        else { var a = 2 * Math.PI * tm.f * t / n; c = Math.cos(a); s = Math.sin(a); }
+        x += tm.ax * c + tm.bx * s;
+        y += tm.ay * c + tm.by * s;
+      }
+      xs[t] = x; ys[t] = y;
+    }
+    loop.rxs = xs; loop.rys = ys;
+    loop.kept = T;
+  }
+
+  var D = null;
+
+  function build() {
+    var text = ($('word').value || '永').trim().slice(0, 2) || '永';
+    var totalPoints = +$('samples').value;
+    var shared = $('twiddle').checked;
+    var smooth = +$('sm').value;
+
+    var strokes = strokeList(text);
+    var img = rasterize(strokes, text);
+    var raw = traceMask(img.data, img.width, img.height);
+
+    var loops = [];
+    var perims = [], sumPerim = 0;
+    raw.forEach(function (pts) {
+      if (Math.abs(shoelace(pts)) < 12) return;
+      var norm = pts.map(function (p) { return [p[0] * 1000 / RASTER, p[1] * 1000 / RASTER]; });
+      var per = 0;
+      for (var i = 0; i < norm.length; i++) {
+        var q = norm[(i + 1) % norm.length];
+        per += Math.hypot(q[0] - norm[i][0], q[1] - norm[i][1]);
+      }
+      if (per < 12) return;
+      loops.push(norm);
+      perims.push(per);
+      sumPerim += per;
+    });
+
+    if (!loops.length) {
+      D = null;
+      $('s-n').textContent = '无轮廓';
+      $('s-k').textContent = '—';
+      $('s-rms').textContent = '—';
+      $('s-t').textContent = '—';
+      draw();
+      return;
+    }
+
+    var win = 1 + Math.round(smooth * 8);
+    if (win % 2 === 0) win += 1;
+    loops = loops.map(function (pts, i) {
+      var n = Math.max(80, Math.round(totalPoints * perims[i] / sumPerim));
+      var r = resample(pts, n);
+      for (var pass = 0; pass < 2; pass++) smoothLoop(r.xs, r.ys, win);
+      return { n: n, xs: r.xs, ys: r.ys };
+    });
+
+    var t0 = performance.now();
+    loops.forEach(function (lp) { analyse(lp, shared); });
+    var ms = performance.now() - t0;
+
+    loops.forEach(function (lp) { reconstruct(lp, +$('k').value); });
+    D = { loops: loops, ms: ms };
+
+    var pts = 0;
+    loops.forEach(function (lp) { pts += lp.n; });
+    $('s-n').textContent = pts;
+    $('s-t').textContent = ms.toFixed(1) + ' ms';
+    updateStats();
+  }
+
+  function updateStats() {
+    if (!D) return;
+    var K = +$('k').value;
+    var cap = Infinity, kept = 0;
+    D.loops.forEach(function (lp) {
+      cap = Math.min(cap, lp.terms.length);
+      kept += lp.kept;
+    });
+    var sum = 0, cnt = 0;
+    D.loops.forEach(function (lp) {
+      for (var i = 0; i < lp.n; i++) {
+        var dx = lp.rxs[i] - lp.xs[i], dy = lp.rys[i] - lp.ys[i];
+        sum += dx * dx + dy * dy;
+        cnt++;
+      }
+    });
+    var rms = Math.sqrt(sum / Math.max(1, cnt));
+    $('kv').textContent = K;
+    $('s-k').textContent = K + ' / 上限 ' + cap;
+    $('s-rms').textContent = rms.toFixed(1) + ' (' + (rms / 10).toFixed(1) + '%)';
+    $('s-n').title = '每个环保留 ' + Math.round(kept / D.loops.length) + ' 个点';
+  }
+
+  function applyK() {
+    if (!D) return;
+    D.loops.forEach(function (lp) { reconstruct(lp, +$('k').value); });
+    updateStats();
+    draw();
+  }
+
+  /* ── 绘制 ── */
+  function draw() {
+    var w = cv.clientWidth, h = cv.clientHeight;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, w, h);
+
+    if (!D) {
+      cx.fillStyle = 'rgba(157,166,189,.6)';
+      cx.font = '14px ' + getComputedStyle(document.body).fontFamily;
+      cx.textAlign = 'center';
+      cx.fillText('没有取到闭合轮廓，换一个字再试', w / 2, h / 2);
+      return;
+    }
+
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    D.loops.forEach(function (lp) {
+      for (var i = 0; i < lp.n; i++) {
+        if (lp.xs[i] < minX) minX = lp.xs[i];
+        if (lp.xs[i] > maxX) maxX = lp.xs[i];
+        if (lp.ys[i] < minY) minY = lp.ys[i];
+        if (lp.ys[i] > maxY) maxY = lp.ys[i];
+      }
+    });
+    var pad = 96;
+    var s = Math.min((w - pad * 2) / Math.max(1, maxX - minX), (h - pad * 2) / Math.max(1, maxY - minY));
+    var ox = (w - (maxX - minX) * s) / 2 - minX * s;
+    var oy = (h - (maxY - minY) * s) / 2 - minY * s;
+
+    function path(loop, xs, ys) {
+      var p = new Path2D();
+      for (var i = 0; i < loop.n; i++) {
+        var x = xs[i] * s + ox, y = ys[i] * s + oy;
+        i ? p.lineTo(x, y) : p.moveTo(x, y);
+      }
+      p.closePath();
+      return p;
+    }
+
+    cx.save();
+    cx.lineJoin = 'round';
+    cx.lineCap = 'round';
+
+    /* 原始轮廓：淡灰，用来看清误差落在哪 */
+    cx.strokeStyle = 'rgba(199,204,214,.16)';
+    cx.lineWidth = 1;
+    D.loops.forEach(function (lp) { cx.stroke(path(lp, lp.xs, lp.ys)); });
+
+    var mode = document.querySelector('#mode button[aria-pressed="true"]').dataset.v;
+    var lw = +$('lw').value;
+
+    if (mode === 'fill') {
+      var all = new Path2D();
+      D.loops.forEach(function (lp) {
+        var p = path(lp, lp.rxs, lp.rys);
+        all.addPath(p);
+      });
+      cx.fillStyle = 'rgba(207,174,106,.92)';
+      cx.fill(all, 'evenodd');
+      cx.strokeStyle = 'rgba(240,220,164,.45)';
+      cx.lineWidth = 0.8;
+      cx.stroke(all);
+    } else {
+      cx.strokeStyle = '#f0dca4';
+      cx.lineWidth = lw;
+      cx.shadowColor = 'rgba(207,174,106,.45)';
+      cx.shadowBlur = 10;
+      D.loops.forEach(function (lp) { cx.stroke(path(lp, lp.rxs, lp.rys)); });
+    }
+    cx.restore();
+  }
+
+  var raf = 0;
+  function requestDraw() {
+    if (raf) return;
+    raf = requestAnimationFrame(function () { raf = 0; draw(); });
+  }
+
+  /* ── 交互 ── */
+  var wordTimer = 0;
+  $('word').addEventListener('input', function () {
+    clearTimeout(wordTimer);
+    wordTimer = setTimeout(build, 160);
+  });
+  $('k').addEventListener('input', applyK);
+  $('samples').addEventListener('change', build);
+  $('twiddle').addEventListener('change', build);
+  $('sm').addEventListener('input', function () {
+    $('smv').textContent = (+$('sm').value).toFixed(2);
+    build();
+  });
+  $('lw').addEventListener('input', function () {
+    $('lwv').textContent = (+$('lw').value).toFixed(1);
+    requestDraw();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#mode button'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#mode button'), function (o) {
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+      });
+      requestDraw();
+    });
+  });
+  window.addEventListener('resize', requestDraw);
+
+  /* 地址栏可带 ?k=5&mode=fill&word=永，便于截固定状态的帧 */
+  var q = new URLSearchParams(location.search);
+  if (q.get('k')) {
+    var kq = Math.max(1, Math.min(200, +q.get('k') || 12));
+    $('k').value = kq;
+    $('kv').textContent = kq;
+  }
+  if (q.get('mode') === 'fill') {
+    document.querySelector('#mode button[data-v="hook"]').setAttribute('aria-pressed', 'false');
+    document.querySelector('#mode button[data-v="fill"]').setAttribute('aria-pressed', 'true');
+  }
+  if (q.get('word')) $('word').value = q.get('word').slice(0, 2);
+
+  build();
+})();
+</script>
+</body>
+</html>

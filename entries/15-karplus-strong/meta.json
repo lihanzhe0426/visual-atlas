@@ -1,0 +1,133 @@
+{
+  "schema_version": "1.0.0",
+  "id": "15-karplus-strong",
+  "title": "拨弦合成与二维水波同屏",
+  "one_liner": "讲「一根弦怎么发声」时，示波器只给出波形，看不出能量去了哪里；把同一根弦的位移画成水面，拨一下，声与纹同时出现，延迟线、阻尼、反馈才对应得上。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "wave-equation"
+    ],
+    "medium": [
+      "canvas2d",
+      "no-dependency"
+    ],
+    "use_case": [
+      "交互演示",
+      "方法论流程讲解"
+    ],
+    "visual_style": [
+      "editorial",
+      "diagrammatic"
+    ]
+  },
+  "when_to_use": [
+    "讲声音合成、延迟线或反馈系统，需要一个能听见也能看见的最小装置",
+    "讲数值波动方程，想让人看到阻尼与波速改变时传播距离的变化",
+    "现场有音频输出，观众可以自己拨弦，声音与波纹的对应关系比动画更直接"
+  ],
+  "when_not_to_use": [
+    "需要把内容放进 PPTX 或静音环境放映，音频无法进入幻灯片，只剩两张静态图",
+    "移动端外放音量小，混响与低通造成的差别几乎听不出来",
+    "页面已经有主音频（旁白或背景乐），再叠一层拨弦会互相遮盖"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 116,
+    "runtime_kb": 19,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "能跑 Chrome 90 且有音频输出的设备；180×180 波场每帧两步，主线程占用低于 2ms"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S06",
+    "author": "",
+    "note": "sources/originals/rengong-kaiwu.html「戊 声」：程序化脉冲响应 makeIR() L2647–2660、预渲染拨弦 pluckBuffer() L2661–2687、阻尼二维波动方程 L2773–2797"
+  },
+  "params": [
+    {
+      "name": "freq",
+      "type": "number",
+      "default": 147,
+      "range": "98-330",
+      "effect": "基频，八根弦按五声音阶取它的倍频。改它等于换一套定弦，已在响的弦不会跟着变调"
+    },
+    {
+      "name": "damping",
+      "type": "number",
+      "default": 0.9993,
+      "range": "0.9960-0.99990",
+      "effect": "每次反馈保留的系数，决定余音长度。0.999 时约半秒，0.9999 时能拖到五六秒，接近自激"
+    },
+    {
+      "name": "lowpass",
+      "type": "number",
+      "default": 0.65,
+      "range": "0-1",
+      "effect": "反馈路径里两点平均的权重。1 是经典 Karplus-Strong，高频掉得最快；0 时几乎不滤波，音色发亮发尖"
+    },
+    {
+      "name": "reverb",
+      "type": "number",
+      "default": 3.4,
+      "range": "0.4-6",
+      "effect": "卷积混响的脉冲响应长度，单位秒。越长尾巴越厚，重建缓冲区时会有一次明显的卡顿"
+    },
+    {
+      "name": "rippleDamping",
+      "type": "number",
+      "default": 0.99,
+      "range": "0.970-0.999",
+      "effect": "波动方程每步的乘性衰减。0.97 时波纹走不出两圈，0.999 时边界反射会来回很多次"
+    },
+    {
+      "name": "rippleSpeed",
+      "type": "number",
+      "default": 0.24,
+      "range": "0.05-0.45",
+      "effect": "归一化波速 c，差分系数取 c²。超过 0.4 后波前开始出现方格状伪影，接近 0.707 会发散"
+    }
+  ],
+  "pitfalls": [
+    "AudioContext 在没有用户手势时是 suspended，直接 start 是静音的，而且控制台不报错。必须把创建与 resume() 都放在点击回调里，并在开始前给出提示",
+    "延迟线长度只能取整，N = round(sr/f)，实际音高是 sr/N。147 Hz 在 48 kHz 下拿到 327 点，实际 146.8 Hz；要精确得再加一级全通做小数延迟",
+    "波动方程的二维稳定条件是 c·dt/dx ≤ 1/√2，按一维的 1 取值会几步内发散成雪花。本 demo 用 c² 作差分系数，滑杆上限 0.45 对应 0.2，离 0.5 还有余量",
+    "ConvolverNode 的 IR 越长 CPU 越高，而且换 IR 要重新分配缓冲区。3.4 秒立体声在 48 kHz 下是 32 万样本，拖滑杆时必须防抖，否则每帧重建一次会卡死",
+    "激励噪声不去均值，直流分量会在反馈里一直累积，弦的基线整体偏移，听感是闷响而不是拨弦",
+    "ScriptProcessorNode 跑在主线程且已废弃，块长 1024 时有二十多毫秒的调度延迟；正式项目应换成 AudioWorklet"
+  ],
+  "ppt_compat": {
+    "verdict": "html_only",
+    "reasons": [
+      "核心是声音，PPTX 无法携带 Web Audio 的实时合成",
+      "弦的振动取自延迟线缓冲区的实时内容，静态图只能示意",
+      "需要用户手势才能起音频，自动放映时永远是静音"
+    ],
+    "fallback": "截波形与波纹两帧，音频段改由现场演示或视频"
+  },
+  "variants": [
+    {
+      "name": "单弦版",
+      "note": "只留一根弦，点击位置直接决定音高（类似单弦琴），拨弦点靠近琴桥时音色更薄"
+    },
+    {
+      "name": "预渲染版",
+      "note": "按原件的做法先算成 AudioBuffer 再播放，参数改动后整体重算，换来更低的实时开销与更稳的音高"
+    },
+    {
+      "name": "干声版",
+      "note": "旁路 ConvolverNode，只留弦与水面；适合讲解延迟线本身，CPU 也更低"
+    }
+  ],
+  "related": []
+}

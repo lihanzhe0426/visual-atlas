@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>单 pass 后期参数台 · Post Grade Bench</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<style>
+/* ==========================================================================
+   16-post-grade / demo
+   参数与执行顺序取自 sources/originals/the-last-boring-slide.html L4322-4329
+   （单 pass 片元着色器）与 L4329 的 post() 默认值。
+   13 个参数全部用 CSS filter、渐变叠层与 SVG 噪声近似，属于视觉等价重写。
+   与 07-deck-transition 的分工：07 讲转场与讲者 UI，这里只讲后期参数本身。
+   ========================================================================== */
+
+:root {
+  --pad: 0;
+
+  /* 13 个参数的默认值。0 值也必须存在，否则 filter 链里的 calc 拿不到数 */
+  --bloom: 0.42;
+  --grain: 0.14;
+  --ca: 0.16;
+  --hal: 0.34;
+  --vig: 0.30;
+  --tone: 1;
+  --sat: 1.06;
+  --con: 1.04;
+  --fade: 0.05;
+  --fadeC: 0;
+  --lift: 0.05;
+  --gain: 1;
+  --exp: 1.02;
+
+  /* uTone 没有 CSS 等价物，只能把 contrast/saturate 乘一个档位系数 */
+  --tone-con: 1.04;
+  --tone-sat: 0.96;
+  --ca-on: 1;
+  --hold: 1;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font: 13px/1.65 var(--font-body);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 页头 ─────────────────────────────────────────────────────────────── */
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 22px 30px 12px;
+}
+.eyebrow {
+  margin: 0;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+h1 {
+  margin: 0;
+  font: 23px/1.2 var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.lede {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.lede b { color: var(--ink); font-weight: 400; }
+
+/* ── 布局 ─────────────────────────────────────────────────────────────── */
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 424px;
+  gap: 26px;
+  padding: 0 30px 24px;
+  height: calc(100vh - 86px);
+  min-height: 0;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.frame {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.board {
+  width: min(100%, calc((100vh - 210px) * 1.7778));
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font: 9px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+.caption b { color: var(--ink-muted); font-weight: 400; }
+
+/* ── 画面本体：纯 CSS 画的几何构成 ───────────────────────────────────── */
+.artbox {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  isolation: isolate;
+}
+.gain, .graded, .art, .clone {
+  position: absolute;
+  inset: 0;
+}
+.gain { filter: brightness(var(--gain)); }
+.graded {
+  filter: brightness(var(--exp))
+          contrast(calc(var(--con) * var(--tone-con)))
+          saturate(calc(var(--sat) * var(--tone-sat)));
+}
+
+/* 画面：一条地平线、一枚低太阳、五条竖向色带、一块小字与一片棋盘
+   高光给 bloom，1px 线给色差，9px 小字给颗粒与暗角 */
+.art {
+  background:
+    linear-gradient(180deg,
+      var(--surface-raised) 0%,
+      color-mix(in srgb, var(--surface-raised) 55%, var(--accent) 8%) 38%,
+      var(--surface-sunken) 61%,
+      var(--surface) 100%);
+  overflow: hidden;
+}
+.sun {
+  position: absolute;
+  left: 58%;
+  top: 13%;
+  width: 29%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 34%,
+      var(--accent-hot) 0%,
+      var(--accent) 46%,
+      color-mix(in srgb, var(--accent) 38%, var(--surface)) 82%,
+      var(--surface) 100%);
+  box-shadow: 0 0 80px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.reflection {
+  position: absolute;
+  left: 57%;
+  top: 62%;
+  width: 31%;
+  height: 20%;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 62%, transparent),
+    transparent 82%);
+  filter: blur(7px);
+  opacity: 0.85;
+}
+.horizon {
+  position: absolute;
+  left: 0; right: 0;
+  top: 61.5%;
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.55;
+}
+.bands { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; display: flex; }
+.bands i {
+  flex: 1;
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+}
+.bands i:nth-child(1) { background: color-mix(in srgb, var(--surface) 91%, var(--ink)); }
+.bands i:nth-child(2) { background: color-mix(in srgb, var(--surface) 95%, var(--accent)); }
+.bands i:nth-child(3) { background: color-mix(in srgb, var(--surface) 88%, var(--ink)); }
+.bands i:nth-child(4) { background: color-mix(in srgb, var(--surface) 93%, var(--ink)); }
+.bands i:nth-child(5) { background: color-mix(in srgb, var(--surface) 89%, var(--ink)); }
+
+.spec {
+  position: absolute;
+  left: 41%;
+  top: 47%;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent-hot);
+  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--accent-hot) 70%, transparent);
+}
+.grid {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(to right, var(--rule) 0 1px, transparent 1px 12.5%);
+  opacity: 0.7;
+}
+.checker {
+  position: absolute;
+  left: 5%;
+  top: 9%;
+  width: 66px;
+  height: 44px;
+  border: 1px solid var(--rule);
+  background-image: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%);
+  background-size: 22px 22px;
+  background-position: 0 0;
+}
+
+.copy {
+  position: absolute;
+  left: 5%;
+  bottom: 8%;
+  max-width: 46%;
+}
+.copy .k {
+  margin: 0 0 7px;
+  font: 9px/1 var(--font-mono);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.copy h2 {
+  margin: 0 0 6px;
+  font: 400 clamp(18px, 2.2vw, 27px)/1.25 var(--font-display);
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.copy p {
+  margin: 0;
+  max-width: 30em;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink);
+  opacity: 0.82;
+}
+.copy .thin {
+  margin-top: 7px;
+  font-size: 9px;
+  line-height: 1.5;
+  opacity: 0.6;
+}
+
+/* ── 后期层 ──────────────────────────────────────────────────────────── */
+.clone { pointer-events: none; }
+
+.bloom {
+  filter: blur(15px) brightness(1.6) contrast(2.1) saturate(1.05);
+  mix-blend-mode: screen;
+  opacity: var(--bloom);
+}
+.halo {
+  filter: blur(26px) brightness(1.5) contrast(1.7) sepia(0.9) saturate(2.1);
+  mix-blend-mode: screen;
+  opacity: calc(var(--bloom) * var(--hal) * 1.15);
+}
+.ca-stack {
+  opacity: var(--ca-on);
+  mix-blend-mode: normal;
+}
+.ca-stack .clone { mix-blend-mode: screen; }
+.ca-stack .ch-r {
+  filter: url(#pg-ch-r) blur(0.4px);
+  transform: scale(calc(1 + var(--ca) * 0.028));
+}
+.ca-stack .ch-g { filter: url(#pg-ch-g); }
+.ca-stack .ch-b {
+  filter: url(#pg-ch-b) blur(0.4px);
+  transform: scale(calc(1 - var(--ca) * 0.028));
+}
+#plate { opacity: calc(1 - var(--ca-on)); }
+
+.lift {
+  background: var(--accent);
+  mix-blend-mode: screen;
+  opacity: calc(var(--lift) * 1.3);
+  pointer-events: none;
+}
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+  opacity: var(--grain);
+  pointer-events: none;
+  animation: grain-shift 0.55s steps(3, end) infinite;
+}
+@keyframes grain-shift {
+  0%   { background-position: 0 0; }
+  33%  { background-position: -37px 21px; }
+  66%  { background-position: 24px -29px; }
+  100% { background-position: 0 0; }
+}
+.vig {
+  background: radial-gradient(115% 92% at 50% 46%,
+    transparent 34%,
+    color-mix(in srgb, var(--surface) 60%, transparent) 72%,
+    var(--surface) 100%);
+  opacity: var(--vig);
+  pointer-events: none;
+}
+.fade {
+  background: color-mix(in srgb,
+    var(--surface-sunken) calc((1 - var(--fadeC)) * 100%),
+    var(--ink));
+  opacity: var(--fade);
+  pointer-events: none;
+}
+
+/* 一键看原图：只关层，不改滑杆 */
+.artbox.raw .bloom,
+.artbox.raw .halo,
+.artbox.raw .ca-stack,
+.artbox.raw .lift,
+.artbox.raw .grain,
+.artbox.raw .vig,
+.artbox.raw .fade { opacity: 0; }
+.artbox.raw .graded,
+.artbox.raw .gain { filter: none; }
+.artbox.raw #plate { opacity: 1; }
+
+/* ── 舞台脚注 ─────────────────────────────────────────────────────────── */
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  margin-top: 12px;
+}
+.foot p {
+  margin: 0;
+  flex: 1;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+.btn {
+  appearance: none;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  padding: 6px 12px;
+  font: 11px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent-hot); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* ── 右栏 ─────────────────────────────────────────────────────────────── */
+.panel {
+  min-height: 0;
+  overflow: auto;
+  border-left: 1px solid var(--rule);
+  padding: 0 6px 0 18px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.panel-head { padding: 2px 0 8px; }
+.panel-head h2 {
+  margin: 0 0 4px;
+  font: 11px/1 var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.chain {
+  margin: 0;
+  font: 10px/1.7 var(--font-mono);
+  color: var(--ink-faint);
+}
+.chain b { color: var(--accent); font-weight: 400; }
+
+.row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 46px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--rule);
+}
+.row .nm {
+  font: 10px/1.3 var(--font-mono);
+  color: var(--ink);
+}
+.row .nm span {
+  display: block;
+  font: 9px/1.35 var(--font-body);
+  color: var(--ink-faint);
+}
+.row output {
+  font: 10px/1 var(--font-mono);
+  color: var(--accent-hot);
+  text-align: right;
+}
+.row input[type="range"] {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  background: transparent;
+}
+.eq {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 1px;
+  font: 9px/1.5 var(--font-mono);
+  color: var(--ink-faint);
+  min-width: 0;
+}
+.eq span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eq em {
+  flex: none;
+  font-style: normal;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  padding: 0 4px;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+.eq em.exact { color: var(--ok); }
+.eq em.approx { color: var(--accent); }
+.eq em.none { color: var(--ink-faint); }
+
+.panel-foot {
+  padding: 9px 0 4px;
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--ink-faint);
+}
+.panel-foot b { color: var(--ink-muted); font-weight: 400; }
+
+@media (max-width: 1180px) {
+  body { overflow: auto; }
+  .wrap { grid-template-columns: 1fr; height: auto; }
+  .panel { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 0 0; }
+  .artbox { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="head">
+  <p class="eyebrow">16 / pipeline · S07 单 pass 后期</p>
+  <h1>13 个后期参数各做什么</h1>
+  <p class="lede">右侧每一项都标了 <b>CSS 等价物</b> 与 <b>等价程度</b>；按钮可一键看原图。</p>
+</header>
+
+<main class="wrap">
+  <section class="stage">
+    <div class="frame">
+      <div class="board">
+      <div class="artbox" id="hold">
+        <div class="gain">
+          <div class="graded" id="graded">
+            <div class="art" id="plate">
+              <div class="grid"></div>
+              <div class="sun"></div>
+              <div class="spec"></div>
+              <div class="horizon"></div>
+              <div class="reflection"></div>
+              <div class="bands"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="checker"></div>
+              <div class="copy">
+                <p class="k">single pass / fragment</p>
+                <h2>光落在水面上，剩下的交给后期</h2>
+                <p>高光、1px 线与 9px 小字是三个探针：开 bloom 先糊高光，开色差先散细线，开颗粒先脏小字。</p>
+                <p class="thin">13 个 uniform  ·  一次绘制  ·  无中间缓冲</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="lift"></div>
+        <div class="grain"></div>
+        <div class="vig"></div>
+        <div class="fade"></div>
+      </div>
+        <div class="caption">
+          <span>16:9 · 1920×1080 逻辑坐标 · 13 层同屏</span>
+          <span>探针：<b>高光</b> / <b>1px 线</b> / <b>9px 小字</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <p id="status">13 项中 6 项偏离默认值。所有层叠加在同一个画面，改一项会改变其余项的观感。</p>
+      <button class="btn" id="compare" type="button">看原图</button>
+      <button class="btn" id="reset" type="button">复位默认</button>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="后期参数">
+    <div class="panel-head">
+      <h2>片元顺序 · 13 参数</h2>
+      <p class="chain">
+        CA · <b>bloom + halation</b> · exp · tone · con · sat · gain + lift · vig · fade · grain<br>
+        顺序照原件 L4323-4328；下面的滑杆按这个顺序排。
+      </p>
+    </div>
+    <div id="rows"></div>
+    <p class="panel-foot">
+      <b>等价程度</b>：可等价指公式与原件一致；只能近似指方向对、数值不等于原件；
+      无等价指原件在 tonemap 或逐通道增益里，CSS 没有对应函数。
+    </p>
+  </aside>
+</main>
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <filter id="pg-ch-r" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+  </filter>
+  <filter id="pg-ch-g" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+  </filter>
+  <filter id="pg-ch-b" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+  </filter>
+</svg>
+
+<script>
+(function () {
+  "use strict";
+
+  var hold = document.getElementById("hold");
+  var graded = document.getElementById("graded");
+  var plate = document.getElementById("plate");
+  var rowsBox = document.getElementById("rows");
+  var statusEl = document.getElementById("status");
+  var compareBtn = document.getElementById("compare");
+  var resetBtn = document.getElementById("reset");
+
+  /* 13 个参数：范围是原件 post() 的可用区间再按 CSS 近似收窄。
+     kind 只描述「CSS 能不能对上」，不评价效果好坏。 */
+  var P = [
+    { k: "bloom", nm: "uBloom", zh: "高光溢出", min: 0, max: 1.2, step: 0.01, def: 0.42,
+      css: "blur() + screen", kind: "approx" },
+    { k: "grain", nm: "uGrain", zh: "胶片颗粒", min: 0, max: 0.6, step: 0.01, def: 0.14,
+      css: "feTurbulence + overlay", kind: "approx" },
+    { k: "ca", nm: "uCA", zh: "径向色差", min: 0, max: 1, step: 0.01, def: 0.16,
+      css: "三副本 + scale + screen", kind: "approx" },
+    { k: "hal", nm: "uHal", zh: "半调暖晕", min: 0, max: 1, step: 0.01, def: 0.34,
+      css: "bloom 副本 + sepia", kind: "approx" },
+    { k: "vig", nm: "uVig", zh: "暗角", min: 0, max: 1, step: 0.01, def: 0.30,
+      css: "radial-gradient 叠层", kind: "exact" },
+    { k: "tone", nm: "uTone", zh: "色调映射", min: 0, max: 2, step: 1, def: 1,
+      css: "无，用 con/sat 近似", kind: "none" },
+    { k: "sat", nm: "uSat", zh: "饱和度", min: 0, max: 2, step: 0.01, def: 1.06,
+      css: "filter: saturate()", kind: "exact" },
+    { k: "con", nm: "uCon", zh: "对比度", min: 0.5, max: 2, step: 0.01, def: 1.04,
+      css: "filter: contrast()", kind: "exact" },
+    { k: "fade", nm: "uFade", zh: "褪色量", min: 0, max: 1, step: 0.01, def: 0.05,
+      css: "纯色叠层 + opacity", kind: "exact" },
+    { k: "fadeC", nm: "uFadeC", zh: "褪色色", min: 0, max: 1, step: 0.01, def: 0,
+      css: "color-mix 两色之间", kind: "approx" },
+    { k: "lift", nm: "uLift", zh: "黑场上抬", min: 0, max: 0.35, step: 0.01, def: 0.05,
+      css: "纯色 + screen", kind: "approx" },
+    { k: "gain", nm: "uGain", zh: "逐通道增益", min: 0.5, max: 1.8, step: 0.01, def: 1,
+      css: "brightness()（只能同乘）", kind: "approx" },
+    { k: "exp", nm: "uExp", zh: "曝光", min: 0.5, max: 2, step: 0.01, def: 1.02,
+      css: "brightness()（tonemap 前）", kind: "approx" }
+  ];
+
+  var KIND_TXT = { exact: "可等价", approx: "只能近似", none: "无等价" };
+
+  /* 把画面复制成后期层，避免为了 bloom 再画一遍几何 */
+  function cloneLayer(cls, parent) {
+    var n = plate.cloneNode(true);
+    n.removeAttribute("id");
+    n.className = "art clone " + cls;
+    n.setAttribute("aria-hidden", "true");
+    (parent || graded).appendChild(n);
+    return n;
+  }
+
+  cloneLayer("bloom");
+  cloneLayer("halo");
+
+  var stack = document.createElement("div");
+  stack.className = "ca-stack";
+  stack.setAttribute("aria-hidden", "true");
+  graded.appendChild(stack);
+  cloneLayer("ch-r", stack);
+  cloneLayer("ch-g", stack);
+  cloneLayer("ch-b", stack);
+
+  function field(p) {
+    var row = document.createElement("div");
+    row.className = "row";
+
+    var label = document.createElement("label");
+    label.className = "nm";
+    label.htmlFor = "s-" + p.k;
+    label.innerHTML = p.nm + "<span>" + p.zh + "</span>";
+
+    var input = document.createElement("input");
+    input.type = "range";
+    input.id = "s-" + p.k;
+    input.min = p.min;
+    input.max = p.max;
+    input.step = p.step;
+    input.value = p.def;
+    input.setAttribute("aria-label", p.nm + " " + p.zh);
+
+    var out = document.createElement("output");
+    out.htmlFor = input.id;
+
+    var eq = document.createElement("div");
+    eq.className = "eq";
+    var eqText = document.createElement("span");
+    eqText.textContent = "CSS: " + p.css;
+    var badge = document.createElement("em");
+    badge.className = p.kind;
+    badge.textContent = KIND_TXT[p.kind];
+    eq.appendChild(eqText);
+    eq.appendChild(badge);
+
+    row.appendChild(label);
+    row.appendChild(input);
+    row.appendChild(out);
+    row.appendChild(eq);
+    rowsBox.appendChild(row);
+
+    input.addEventListener("input", function () {
+      set(p.k, parseFloat(input.value));
+    });
+
+    return { p: p, input: input, out: out };
+  }
+
+  var fields = P.map(field);
+
+  function fmt(p, v) {
+    if (p.k === "tone") {
+      return ["关闭", "AgX", "ACES"][Math.round(v)] || "AgX";
+    }
+    if (p.step === 1) return String(Math.round(v));
+    return v.toFixed(2);
+  }
+
+  /* 值写进 CSS 变量；tone 与 ca 需要再算一层派生量 */
+  function set(k, v) {
+    hold.style.setProperty("--" + k, v);
+
+    if (k === "tone") {
+      var con = v === 2 ? 1.12 : v === 1 ? 1.04 : 1;
+      var sat = v === 2 ? 0.86 : v === 1 ? 0.96 : 1;
+      hold.style.setProperty("--tone-con", con);
+      hold.style.setProperty("--tone-sat", sat);
+    }
+    if (k === "ca") {
+      hold.style.setProperty("--ca-on", Math.min(1, v * 12).toFixed(3));
+    }
+
+    fields.forEach(function (f) {
+      if (f.p.k === k) f.out.textContent = fmt(f.p, v);
+    });
+    updateStatus();
+  }
+
+  function readAll() {
+    var o = {};
+    fields.forEach(function (f) { o[f.p.k] = parseFloat(f.input.value); });
+    return o;
+  }
+
+  function updateStatus() {
+    var all = readAll();
+    var n = 0;
+    P.forEach(function (p) {
+      if (Math.abs(all[p.k] - p.def) > 0.0001) n += 1;
+    });
+    if (hold.classList.contains("raw")) {
+      statusEl.textContent = "正在显示原图：层已全部关闭，滑杆数值保留。";
+      return;
+    }
+    statusEl.textContent = "13 项中 " + n + " 项偏离默认值。层叠在同一画面，改一项会改变其余项的观感。";
+  }
+
+  fields.forEach(function (f) { f.out.textContent = fmt(f.p, f.p.def); });
+
+  compareBtn.addEventListener("click", function () {
+    var raw = hold.classList.toggle("raw");
+    compareBtn.classList.toggle("on", raw);
+    compareBtn.textContent = raw ? "回到调色" : "看原图";
+    updateStatus();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    fields.forEach(function (f) {
+      f.input.value = f.p.def;
+      set(f.p.k, f.p.def);
+    });
+    if (hold.classList.contains("raw")) {
+      hold.classList.remove("raw");
+      compareBtn.classList.remove("on");
+      compareBtn.textContent = "看原图";
+    }
+    updateStatus();
+  });
+
+  updateStatus();
+})();
+</script>
+</body>
+</html>

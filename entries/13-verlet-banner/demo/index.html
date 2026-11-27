@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>挂轴 · Verlet 布料 13</title>
+<style>
+  /* 色值取自 tokens/theme-ink-navy.css（S06 人工开物：墨青底 + 泥金） */
+  :root {
+    --surface: #1b2850;
+    --surface-sunken: #121b39;
+    --surface-raised: #263870;
+    --ink: #e3dacb;
+    --ink-muted: #9da6bd;
+    --ink-faint: #c7ccd6;
+    --rule: rgba(207,174,106,0.26);
+    --accent: #cfae6a;
+    --accent-hot: #f0dca4;
+    --on-accent: #121b39;
+    --warn: #c53a2c;
+    --ok: #a3a98f;
+    --font-display: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+    --font-body: var(--font-display);
+    --font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 700px at 50% 36%, #1b2850 0%, #121b39 62%, #121b39 100%);
+    color: var(--ink);
+    font: 14px/1.7 var(--font-body);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 1px solid var(--accent-hot); outline-offset: 3px; }
+
+  .stage { position: fixed; inset: 0; }
+  canvas.cloth {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas.cloth.cutting { cursor: crosshair; }
+  canvas.cloth.grabbing { cursor: grabbing; }
+
+  .head {
+    position: fixed;
+    z-index: 4;
+    left: 28px;
+    top: 24px;
+    pointer-events: none;
+  }
+  .eyebrow {
+    margin: 0;
+    font: 400 10.5px/1 var(--font-mono);
+    letter-spacing: 0.3em;
+    color: var(--accent);
+  }
+  .head h1 {
+    margin: 10px 0 0;
+    font: 500 clamp(26px, 2.6vw, 38px)/1.1 var(--font-display);
+    letter-spacing: 0.2em;
+    color: var(--ink);
+    text-shadow: 0 1px 18px var(--surface-sunken);
+  }
+  .head .sub {
+    margin: 8px 0 0;
+    max-width: 30em;
+    font-size: 12.5px;
+    letter-spacing: 0.1em;
+    color: var(--ink-muted);
+  }
+  .hint {
+    position: fixed;
+    z-index: 4;
+    left: 28px;
+    bottom: 24px;
+    margin: 0;
+    font: 400 10.5px/1 var(--font-mono);
+    letter-spacing: 0.18em;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+
+  .panel {
+    position: fixed;
+    z-index: 5;
+    right: 22px;
+    top: 22px;
+    width: 252px;
+    border: 1px solid var(--rule);
+    background: rgba(27,40,80,0.92);
+  }
+  .panel > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    list-style: none;
+    font: 400 10.5px/1 var(--font-mono);
+    letter-spacing: 0.22em;
+    color: var(--ink-muted);
+  }
+  .panel > summary::-webkit-details-marker { display: none; }
+  .panel > summary b { font-weight: 400; color: var(--ink); }
+  .body { padding: 2px 12px 12px; border-top: 1px solid var(--rule); }
+
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    padding: 9px 0 4px;
+  }
+  .modes button {
+    padding: 6px 0;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+  .modes button:hover { border-color: var(--accent); color: var(--accent-hot); }
+  .modes button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: rgba(207,174,106,0.12);
+    color: var(--accent-hot);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 70px 1fr 40px;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .row label {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .row output {
+    font: 400 10px/1 var(--font-mono);
+    text-align: right;
+    color: var(--accent);
+  }
+  .row select {
+    grid-column: 2 / 4;
+    min-width: 0;
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font-size: 11px;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 16px;
+    background: transparent;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--rule); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 9px;
+    height: 9px;
+    margin-top: -4px;
+    border: 1px solid var(--accent-hot);
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+  input[type="range"]::-moz-range-track { height: 1px; background: var(--rule); }
+  input[type="range"]::-moz-range-thumb {
+    width: 7px; height: 7px; border: 1px solid var(--accent-hot);
+    border-radius: 0; background: var(--accent); transform: rotate(45deg);
+  }
+  .divider {
+    margin: 8px 0 2px;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule);
+    font: 400 9.5px/1 var(--font-mono);
+    letter-spacing: 0.18em;
+    color: var(--ink-muted);
+  }
+  .reset {
+    width: 100%;
+    margin-top: 9px;
+    padding: 7px;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    cursor: pointer;
+  }
+  .reset:hover { border-color: var(--accent); color: var(--accent-hot); }
+  .readout {
+    margin: 9px 0 0;
+    padding-top: 9px;
+    border-top: 1px solid var(--rule);
+    font: 400 9.5px/1.8 var(--font-mono);
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+  }
+  .readout b { font-weight: 400; color: var(--accent); }
+
+  .fail {
+    position: fixed;
+    z-index: 9;
+    left: 50%;
+    top: 50%;
+    width: min(520px, 86vw);
+    transform: translate(-50%, -50%);
+    padding: 22px 24px;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  .fail[hidden] { display: none; }
+  .fail h2 { margin: 0 0 8px; font-size: 15px; font-weight: 500; letter-spacing: 0.12em; color: var(--accent); }
+  .fail p { margin: 0; color: var(--ink-muted); }
+
+  @media (max-width: 720px) {
+    .panel { left: 14px; right: 14px; width: auto; top: auto; bottom: 14px; max-height: 46vh; overflow: auto; }
+    .head { left: 16px; top: 16px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas class="cloth" aria-label="可撕裂的挂轴布料模拟"></canvas></div>
+
+<header class="head">
+  <p class="eyebrow">S06 丙 布 / VERLET SCROLL</p>
+  <h1>挂轴</h1>
+  <p class="sub">竖直悬垂的一片布，上端只钉住几个点，重力把它拉出褶。卷起时，下端被逐行放到一根水平轴上，约束跟着收紧；划开时，超过阈值的边直接断开。</p>
+</header>
+<p class="hint">拖拽可以抓住布上的点，划开模式沿指针轨迹切断约束</p>
+
+<details class="panel" open>
+  <summary><span>参数</span><b id="modeTag">拖拽</b></summary>
+  <div class="body">
+    <div class="modes" role="group" aria-label="指针模式">
+      <button type="button" data-mode="pull" aria-pressed="true">拖拽</button>
+      <button type="button" data-mode="cut" aria-pressed="false">划开</button>
+    </div>
+
+    <div class="divider">网格</div>
+    <div class="row">
+      <label for="density">密度</label>
+      <select id="density">
+        <option value="18x28">18 × 28（504 点）</option>
+        <option value="24x36" selected>24 × 36（864 点）</option>
+        <option value="30x44">30 × 44（1320 点）</option>
+      </select>
+    </div>
+
+    <div class="divider">求解</div>
+    <div class="row"><label for="iters">迭代次数</label><input id="iters" type="range" min="2" max="12" step="1" value="6"><output id="itersV">6</output></div>
+    <div class="row"><label for="tear">撕裂阈值</label><input id="tear" type="range" min="1.6" max="3.4" step="0.1" value="2.4"><output id="tearV">2.4</output></div>
+    <div class="row"><label for="gravity">重力</label><input id="gravity" type="range" min="200" max="1600" step="50" value="900"><output id="gravityV">900</output></div>
+    <div class="row"><label for="damp">阻尼</label><input id="damp" type="range" min="0.96" max="1" step="0.002" value="0.995"><output id="dampV">0.995</output></div>
+
+    <div class="divider">卷轴</div>
+    <div class="row"><label for="curl">卷起比例</label><input id="curl" type="range" min="0" max="1" step="0.01" value="0.3"><output id="curlV">0.30</output></div>
+
+    <button type="button" class="reset" id="reset">重新落下</button>
+    <p class="readout">
+      质点 <b id="pts">864</b> · 约束 <b id="cons">—</b><br>
+      撕裂 <b id="tears">0</b> 处 · 卷起 <b id="roll">0%</b><br>
+      帧率 <b id="fps">--</b> · 子步 <b id="sub">1/120</b>
+    </p>
+  </div>
+</details>
+
+<div class="fail" id="fail" hidden>
+  <h2>画布没有初始化</h2>
+  <p>演示需要 Canvas2D 与 `requestAnimationFrame`。若浏览器禁用了脚本，页面会停在这里。</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.querySelector('canvas.cloth');
+  var ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) { document.getElementById('fail').hidden = false; return; }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ── 世界与相机 ── */
+  var W = 300, H = 560, TOP = H / 2;
+  var CAM = 900;
+  var yaw = 0.16, pitch = 0.035;
+  var cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  var cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+  var cw = 0, ch = 0, dpr = 1;
+  var focal = 1100, cx = 0, cy = 0, clothScale = 1;
+
+  function fit() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = canvas.clientWidth;
+    ch = canvas.clientHeight;
+    var w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    focal = Math.min(ch * 0.78 * CAM / H, cw * 0.40 * CAM / W);
+    cx = cw * 0.48;
+    cy = ch * 0.52;
+    clothScale = focal / CAM;
+  }
+
+  /* ── 布料状态 ── */
+  var cloth = null;
+  var params = {
+    iterations: 6,
+    tear: 2.4,
+    gravity: 900,
+    damping: 0.995,
+    curl: 0.3
+  };
+  var mode = 'pull';
+  var grab = -1, grabZ = 0, grabTarget = [0, 0, 0];
+  var lastCut = null;
+  var tears = 0;
+  var dirty = true;
+  var order = [];
+
+  function build(cols, rows) {
+    var N = cols * rows;
+    var dx = W / (cols - 1), dy = H / (rows - 1);
+    var pos = new Float32Array(N * 3);
+    var prev = new Float32Array(N * 3);
+    var inv = new Float32Array(N);
+    var baseInv = new Float32Array(N);
+    var vs = new Float32Array(N * 3);
+    var scr = new Float32Array(N * 3);
+
+    var pinStep = Math.max(2, Math.round(cols / 6));
+    for (var i = 0; i < cols; i++) {
+      baseInv[i] = (i % pinStep === 0 || i === cols - 1) ? 0 : 1;
+    }
+    for (var j = 1; j < rows; j++) {
+      for (var ii = 0; ii < cols; ii++) {
+        baseInv[j * cols + ii] = j === rows - 1 ? 0.35 : 1;
+      }
+    }
+
+    var ca = [], cb = [], ck = [], ct = [];
+    function add(a, b, k, type) { ca.push(a); cb.push(b); ck.push(k); ct.push(type); return ca.length - 1; }
+    function id(i, j) { return j * cols + i; }
+
+    var hE = new Int32Array((cols - 1) * rows);
+    var vE = new Int32Array(cols * (rows - 1));
+    for (j = 0; j < rows; j++) for (i = 0; i < cols - 1; i++) hE[j * (cols - 1) + i] = add(id(i, j), id(i + 1, j), 1, 0);
+    for (j = 0; j < rows - 1; j++) for (i = 0; i < cols; i++) vE[j * cols + i] = add(id(i, j), id(i, j + 1), 1, 0);
+
+    var NC = (cols - 1) * (rows - 1);
+    var cellDiag = new Int32Array(NC * 2);
+    for (j = 0; j < rows - 1; j++) for (i = 0; i < cols - 1; i++) {
+      var c = j * (cols - 1) + i;
+      cellDiag[c * 2] = add(id(i, j), id(i + 1, j + 1), 0.55, 1);
+      cellDiag[c * 2 + 1] = add(id(i + 1, j), id(i, j + 1), 0.55, 1);
+    }
+
+    var NS = ca.length;
+    var edgeCells = new Array(NS);
+    for (var e = 0; e < NS; e++) edgeCells[e] = [];
+    for (j = 0; j < rows - 1; j++) for (i = 0; i < cols - 1; i++) {
+      c = j * (cols - 1) + i;
+      var edges = [hE[j * (cols - 1) + i], hE[(j + 1) * (cols - 1) + i], vE[j * cols + i], vE[j * cols + i + 1]];
+      for (var q = 0; q < edges.length; q++) edgeCells[edges[q]].push(c);
+    }
+    var edgeBends = new Array(NS);
+    for (e = 0; e < NS; e++) edgeBends[e] = [];
+    for (j = 0; j < rows; j++) for (i = 0; i < cols - 2; i++) {
+      var bh = add(id(i, j), id(i + 2, j), j === rows - 1 ? 1 : 0.18, 2);
+      edgeBends[hE[j * (cols - 1) + i]].push(bh);
+      edgeBends[hE[j * (cols - 1) + i + 1]].push(bh);
+    }
+    for (j = 0; j < rows - 2; j++) for (i = 0; i < cols; i++) {
+      var bv = add(id(i, j), id(i, j + 2), 0.12, 2);
+      edgeBends[vE[j * cols + i]].push(bv);
+      edgeBends[vE[(j + 1) * cols + i]].push(bv);
+    }
+    { // 下轴保持刚性
+      var rod = add(id(0, rows - 1), id(cols - 1, rows - 1), 1, 3);
+      edgeBends[hE[(rows - 1) * (cols - 1)]].push(rod);
+      edgeBends[hE[(rows - 1) * (cols - 1) + cols - 2]].push(rod);
+    }
+
+    var NCON = ca.length;
+    var CA = Int32Array.from(ca), CB = Int32Array.from(cb);
+    var CK = Float32Array.from(ck), CT = Uint8Array.from(ct);
+    var REST = new Float32Array(NCON);
+    for (var ci = 0; ci < NCON; ci++) {
+      var a = CA[ci], b = CB[ci];
+      REST[ci] = Math.hypot((a % cols - b % cols) * dx, (Math.floor(a / cols) - Math.floor(b / cols)) * dy);
+    }
+
+    cloth = {
+      cols: cols, rows: rows, N: N, dx: dx, dy: dy,
+      pos: pos, prev: prev, inv: inv, baseInv: baseInv, vs: vs, scr: scr,
+      NC: NC, NCON: NCON, CA: CA, CB: CB, CK: CK, CT: CT, REST: REST,
+      cellDiag: cellDiag, edgeCells: edgeCells, edgeBends: edgeBends,
+      alive: new Uint8Array(NCON), cellAlive: new Uint8Array(NC),
+      cellDepth: new Float32Array(NC),
+      id: id
+    };
+
+    resizeWorldArrays();
+    reset();
+  }
+
+  function resizeWorldArrays() {
+    order.length = 0;
+  }
+
+  function reset() {
+    var c = cloth, cols = c.cols, rows = c.rows;
+    for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
+      var k = (j * cols + i) * 3;
+      c.pos[k] = -W / 2 + i * c.dx;
+      c.pos[k + 1] = TOP - j * c.dy;
+      c.pos[k + 2] = (Math.random() - 0.5) * 1.5;
+    }
+    c.prev.set(c.pos);
+    c.inv.set(c.baseInv);
+    c.alive.fill(1);
+    c.cellAlive.fill(1);
+    tears = 0;
+    grab = -1;
+    lastCut = null;
+    dirty = true;
+    rollPose();
+    c.prev.set(c.pos);
+  }
+
+  /* ── 卷起：下端逐行贴到水平轴上 ── */
+  var R0 = 18, THICK = 1.05, A = THICK / (4 * Math.PI);
+  function rollPose() {
+    var c = cloth;
+    var J = (1 - params.curl) * (c.rows - 1);
+    var yJ = TOP - J * c.dy;
+    for (var j = 1; j < c.rows; j++) {
+      var free = j <= J;
+      for (var i = 0; i < c.cols; i++) {
+        var k = c.id(i, j);
+        var k3 = k * 3;
+        if (free) {
+          if (c.inv[k] === 0 && c.baseInv[k] !== 0) c.inv[k] = c.baseInv[k];
+          continue;
+        }
+        c.inv[k] = 0;
+        var m = (j - J) * c.dy;
+        var th = (R0 - Math.sqrt(Math.max(R0 * R0 - 4 * A * m, 0))) / (2 * A);
+        var r = R0 - THICK * th / (2 * Math.PI);
+        c.prev[k3] = c.pos[k3];
+        c.prev[k3 + 1] = c.pos[k3 + 1];
+        c.prev[k3 + 2] = c.pos[k3 + 2];
+        c.pos[k3] = -W / 2 + i * c.dx;
+        c.pos[k3 + 1] = yJ - r * Math.sin(th);
+        c.pos[k3 + 2] = R0 - r * Math.cos(th);
+      }
+    }
+    for (var i2 = 0; i2 < c.cols; i2++) c.inv[i2] = c.baseInv[i2];
+    $('roll').textContent = Math.round(params.curl * 100) + '%';
+  }
+
+  /* ── 撕裂 ── */
+  function breakEdge(e) {
+    var c = cloth;
+    if (!c.alive[e]) return;
+    c.alive[e] = 0;
+    tears++;
+    var cells = c.edgeCells[e];
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      if (!c.cellAlive[cell]) continue;
+      c.cellAlive[cell] = 0;
+      c.alive[c.cellDiag[cell * 2]] = 0;
+      c.alive[c.cellDiag[cell * 2 + 1]] = 0;
+      dirty = true;
+    }
+    var bends = c.edgeBends[e];
+    for (var b = 0; b < bends.length; b++) c.alive[bends[b]] = 0;
+  }
+
+  /* ── 物理 ── */
+  var clock = 0;
+  function simulate(h) {
+    var c = cloth, N = c.N, pos = c.pos, prev = c.prev, inv = c.inv;
+    var g = -params.gravity * h * h;
+    var damp = params.damping;
+    clock += h;
+    for (var k = 0; k < N; k++) {
+      if (inv[k] === 0) continue;
+      var k3 = k * 3;
+      var x = pos[k3], y = pos[k3 + 1], z = pos[k3 + 2];
+      var vx = (x - prev[k3]) * damp, vy = (y - prev[k3 + 1]) * damp, vz = (z - prev[k3 + 2]) * damp;
+      // 轻微穿堂风：沿 z 推，随高度与时间起伏，褶子才不会完全摊平
+      var gust = Math.sin(y * 0.013 + clock * 1.1) * Math.sin(x * 0.085 + clock * 0.6);
+      prev[k3] = x; prev[k3 + 1] = y; prev[k3 + 2] = z;
+      pos[k3] = x + vx;
+      pos[k3 + 1] = Math.max(y + vy + g, -H);
+      pos[k3 + 2] = z + vz + gust * 2100 * h * h;
+    }
+
+    if (grab >= 0) {
+      var g3 = grab * 3;
+      pos[g3] += (grabTarget[0] - pos[g3]) * 0.55;
+      pos[g3 + 1] += (grabTarget[1] - pos[g3 + 1]) * 0.55;
+      pos[g3 + 2] += (grabTarget[2] - pos[g3 + 2]) * 0.55;
+      prev[g3] = pos[g3]; prev[g3 + 1] = pos[g3 + 1]; prev[g3 + 2] = pos[g3 + 2];
+    }
+
+    var n = params.iterations;
+    for (var it = 0; it < n; it++) {
+      for (var ci = 0; ci < c.NCON; ci++) {
+        if (!c.alive[ci]) continue;
+        var a = c.CA[ci], b = c.CB[ci];
+        var wa = inv[a], wb = inv[b], w = wa + wb;
+        if (w === 0) continue;
+        var a3 = a * 3, b3 = b * 3;
+        var ddx = pos[b3] - pos[a3], ddy = pos[b3 + 1] - pos[a3 + 1], ddz = pos[b3 + 2] - pos[a3 + 2];
+        var len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) + 1e-9;
+        var rest = c.REST[ci];
+        if (c.CT[ci] === 0 && len > rest * params.tear && !(c.inv[a] === 0 || c.inv[b] === 0)) {
+          breakEdge(ci);
+          continue;
+        }
+        var gain = (wa === 0 || wb === 0) ? 1 : c.CK[ci];
+        var s = (len - rest) / (len * w) * gain;
+        pos[a3] += ddx * s * wa; pos[a3 + 1] += ddy * s * wa; pos[a3 + 2] += ddz * s * wa;
+        pos[b3] -= ddx * s * wb; pos[b3 + 1] -= ddy * s * wb; pos[b3 + 2] -= ddz * s * wb;
+      }
+    }
+  }
+
+  /* ── 投影 ── */
+  function projectAll() {
+    var c = cloth;
+    for (var k = 0; k < c.N; k++) {
+      var k3 = k * 3;
+      var x = c.pos[k3], y = c.pos[k3 + 1], z = c.pos[k3 + 2];
+      var x1 = x * cosY + z * sinY;
+      var z1 = -x * sinY + z * cosY;
+      var y2 = y * cosP - z1 * sinP;
+      var z2 = y * sinP + z1 * cosP;
+      var depth = CAM - z2;
+      var s = focal / depth;
+      c.vs[k3] = x1;
+      c.vs[k3 + 1] = y2;
+      c.vs[k3 + 2] = z2;
+      c.scr[k3] = cx + x1 * s;
+      c.scr[k3 + 1] = cy - y2 * s;
+      c.scr[k3 + 2] = depth;
+    }
+  }
+
+  function unproject(px, py, z2) {
+    var depth = CAM - z2;
+    var s = focal / depth;
+    var x1 = (px - cx) / s;
+    var y2 = -(py - cy) / s;
+    var y = y2 * cosP + z2 * sinP;
+    var z1 = -y2 * sinP + z2 * cosP;
+    var x = x1 * cosY - z1 * sinY;
+    var z = x1 * sinY + z1 * cosY;
+    return [x, y, z];
+  }
+
+  /* ── 输入 ── */
+  function pointerPos(e) {
+    var r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    var p = pointerPos(e);
+    if (mode === 'cut') {
+      lastCut = p;
+      return;
+    }
+    projectAll();
+    var c = cloth;
+    var best = -1, bestD = 46 * 46;
+    for (var k = c.cols; k < c.N; k++) {
+      if (c.inv[k] === 0) continue;
+      var dx = c.scr[k * 3] - p[0], dy = c.scr[k * 3 + 1] - p[1];
+      var d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    if (best >= 0) {
+      grab = best;
+      grabZ = c.vs[best * 3 + 2];
+      grabTarget = unproject(p[0], p[1], grabZ);
+      canvas.classList.add('grabbing');
+    }
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    var p = pointerPos(e);
+    if (mode === 'cut') {
+      if (!lastCut) return;
+      projectAll();
+      var c = cloth;
+      for (var ci = 0; ci < c.NCON; ci++) {
+        if (!c.alive[ci] || c.CT[ci] !== 0) continue;
+        var a = c.CA[ci] * 3, b = c.CB[ci] * 3;
+        if (segCross(lastCut[0], lastCut[1], p[0], p[1], c.scr[a], c.scr[a + 1], c.scr[b], c.scr[b + 1])) {
+          breakEdge(ci);
+        }
+      }
+      lastCut = p;
+      return;
+    }
+    if (grab >= 0) grabTarget = unproject(p[0], p[1], grabZ);
+  });
+
+  function endPointer(e) {
+    if (grab >= 0) {
+      grab = -1;
+      canvas.classList.remove('grabbing');
+    }
+    lastCut = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  function segCross(ax, ay, bx, by, cx0, cy0, dx0, dy0) {
+    var d = (bx - ax) * (dy0 - cy0) - (by - ay) * (dx0 - cx0);
+    if (Math.abs(d) < 1e-9) return false;
+    var u = ((cx0 - ax) * (dy0 - cy0) - (cy0 - ay) * (dx0 - cx0)) / d;
+    var v = ((cx0 - ax) * (by - ay) - (cy0 - ay) * (bx - ax)) / d;
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+  }
+
+  /* ── 绘制 ── */
+  function draw() {
+    var c = cloth;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.lineJoin = 'round';
+
+    projectAll();
+
+    if (dirty) {
+      order.length = 0;
+      for (var ci = 0; ci < c.NC; ci++) if (c.cellAlive[ci]) order.push(ci);
+      dirty = false;
+    }
+
+    var cw1 = c.cols - 1;
+    for (var oi = 0; oi < order.length; oi++) {
+      var cell = order[oi];
+      var i0 = cell % cw1, j0 = (cell / cw1) | 0;
+      var a0 = c.id(i0, j0), b0 = c.id(i0 + 1, j0), c0 = c.id(i0, j0 + 1), d0 = c.id(i0 + 1, j0 + 1);
+      c.cellDepth[cell] = (c.scr[a0 * 3 + 2] + c.scr[b0 * 3 + 2] + c.scr[c0 * 3 + 2] + c.scr[d0 * 3 + 2]) * 0.25;
+    }
+
+    order.sort(function (p, q) { return c.cellDepth[q] - c.cellDepth[p]; });
+
+    var lx = 0.45, ly = 0.7, lz = 0.55;
+    var ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
+    lx /= ll; ly /= ll; lz /= ll;
+
+    for (var oi2 = 0; oi2 < order.length; oi2++) {
+      var cell2 = order[oi2];
+      var i = cell2 % cw1, j = (cell2 / cw1) | 0;
+      var a = c.id(i, j), b = c.id(i + 1, j), cc = c.id(i, j + 1), d = c.id(i + 1, j + 1);
+
+      var ax = c.pos[a * 3], ay = c.pos[a * 3 + 1], az = c.pos[a * 3 + 2];
+      var bx = c.pos[b * 3], by = c.pos[b * 3 + 1], bz = c.pos[b * 3 + 2];
+      var dx0 = c.pos[d * 3] - ax, dy0 = c.pos[d * 3 + 1] - ay, dz0 = c.pos[d * 3 + 2] - az;
+      var ex = bx - ax, ey = by - ay, ez = bz - az;
+      var nx = dy0 * ez - dz0 * ey, ny = dz0 * ex - dx0 * ez, nz = dx0 * ey - dy0 * ex;
+      var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+
+      var gx = (ax + c.pos[d * 3]) * 0.5, gy = (ay + c.pos[d * 3 + 1]) * 0.5, gz = (az + c.pos[d * 3 + 2]) * 0.5;
+      var vox = -gx, voy = -gy, voz = CAM - gz;
+      var front = (nx * vox + ny * voy + nz * voz) > 0;
+      if (!front) { nx = -nx; ny = -ny; nz = -nz; }
+
+      var lam = Math.abs(nx * lx + ny * ly + nz * lz);
+      var fog = Math.min(0.22, Math.max(0, (c.cellDepth[cell2] - 760) / 700));
+
+      var r, g, bl;
+      if (front) {
+        var body = 0.95 + 0.42 * lam;
+        r = 38 * body; g = 56 * body; bl = 112 * body;
+        if (j <= 2 || j >= c.rows - 3) {
+          r = r * 0.45 + 163 * 0.4; g = g * 0.45 + 169 * 0.4; bl = bl * 0.45 + 143 * 0.4;
+        }
+        if (i === c.cols - 5 && j === 7) { r = 197; g = 58; bl = 44; }
+      } else {
+        var pale = 0.62 + 0.40 * lam;
+        r = 199 * pale; g = 204 * pale; bl = 214 * pale;
+        if (j <= 2) { r *= 0.86; g *= 0.9; bl *= 0.82; }
+      }
+
+      var fogR = 18, fogG = 27, fogB = 57;
+      r = r * (1 - fog) + fogR * fog;
+      g = g * (1 - fog) + fogG * fog;
+      bl = bl * (1 - fog) + fogB * fog;
+
+      var col = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
+      ctx.beginPath();
+      ctx.moveTo(c.scr[a * 3], c.scr[a * 3 + 1]);
+      ctx.lineTo(c.scr[b * 3], c.scr[b * 3 + 1]);
+      ctx.lineTo(c.scr[d * 3], c.scr[d * 3 + 1]);
+      ctx.lineTo(c.scr[cc * 3], c.scr[cc * 3 + 1]);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 0.7;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 上下轴
+    if (order.length) {
+      drawRod(c.id(0, 0), c.id(c.cols - 1, 0), 4.5);
+      drawHem(c.rows - 1);
+      knob(c.id(0, 0), 5.5);
+      knob(c.id(c.cols - 1, 0), 5.5);
+    }
+  }
+
+  function drawHem(row) {
+    var c = cloth;
+    ctx.beginPath();
+    for (var i = 0; i < c.cols; i++) {
+      var k = c.id(i, row) * 3;
+      if (i === 0) ctx.moveTo(c.scr[k], c.scr[k + 1]);
+      else ctx.lineTo(c.scr[k], c.scr[k + 1]);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgb(18,27,57)';
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgb(207,174,106)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  }
+
+  function drawRod(a, b, width) {
+    var c = cloth;
+    ctx.beginPath();
+    ctx.moveTo(c.scr[a * 3], c.scr[a * 3 + 1]);
+    ctx.lineTo(c.scr[b * 3], c.scr[b * 3 + 1]);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgb(18,27,57)';
+    ctx.lineWidth = width + 2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgb(207,174,106)';
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  function knob(k, r) {
+    var c = cloth;
+    ctx.beginPath();
+    ctx.arc(c.scr[k * 3], c.scr[k * 3 + 1], r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgb(163,169,143)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgb(207,174,106)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  /* ── UI ── */
+  function sync(id, value, digits) {
+    $(id + 'V').textContent = digits === 0 ? String(value) : Number(value).toFixed(digits);
+  }
+  function bindRange(id, key, digits, after) {
+    var el = $(id);
+    el.addEventListener('input', function () {
+      params[key] = parseFloat(el.value);
+      sync(id, params[key], digits);
+      if (after) after();
+    });
+    sync(id, parseFloat(el.value), digits);
+  }
+  bindRange('iters', 'iterations', 0, null);
+  bindRange('tear', 'tear', 1, null);
+  bindRange('gravity', 'gravity', 0, null);
+  bindRange('damp', 'damping', 3, null);
+  bindRange('curl', 'curl', 2, function () { rollPose(); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function (btn) {
+    btn.addEventListener('click', function () {
+      mode = btn.dataset.mode;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+      canvas.classList.toggle('cutting', mode === 'cut');
+      $('modeTag').textContent = mode === 'cut' ? '划开' : '拖拽';
+      if (mode === 'cut' && grab >= 0) { grab = -1; canvas.classList.remove('grabbing'); }
+    });
+  });
+
+  $('density').addEventListener('change', function (e) {
+    var parts = e.target.value.split('x');
+    params.curl = 0;
+    $('curl').value = '0';
+    sync('curl', 0, 2);
+    build(parseInt(parts[0], 10), parseInt(parts[1], 10));
+    $('pts').textContent = String(cloth.N);
+  });
+
+  $('reset').addEventListener('click', function () {
+    params.curl = 0;
+    $('curl').value = '0';
+    sync('curl', 0, 2);
+    reset();
+  });
+
+  window.addEventListener('resize', fit);
+
+  /* ── 循环 ── */
+  var last = performance.now();
+  var acc = 0, frames = 0, fps = 0;
+  var hudT = 0;
+
+  function updateCounts() {
+    var live = 0;
+    for (var i = 0; i < cloth.NCON; i++) live += cloth.alive[i];
+    $('cons').textContent = String(live);
+    $('tears').textContent = String(tears);
+  }
+
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 1 / 24);
+    last = now;
+    if (dt <= 0) dt = 1 / 60;
+
+    if (params.curl > 0) rollPose();
+    simulate(1 / 120);
+    simulate(1 / 120);
+
+    draw();
+
+    acc += dt; frames++;
+    if (acc > 0.5) {
+      fps = Math.round(frames / acc);
+      acc = 0; frames = 0;
+      $('fps').textContent = String(fps);
+      hudT += 0.5;
+      if (hudT >= 1) {
+        hudT = 0;
+        updateCounts();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ── 启动 ── */
+  fit();
+  build(24, 36);
+  $('pts').textContent = String(cloth.N);
+  var qc = parseFloat((location.search.match(/[?&]curl=([0-9.]+)/) || [])[1]);
+  if (!isNaN(qc)) {
+    params.curl = Math.max(0, Math.min(1, qc));
+    $('curl').value = String(params.curl);
+    sync('curl', params.curl, 2);
+    rollPose();
+  }
+  for (var w = 0; w < 260; w++) simulate(1 / 120);
+  updateCounts();
+  draw();
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+</script>
+</body>
+</html>

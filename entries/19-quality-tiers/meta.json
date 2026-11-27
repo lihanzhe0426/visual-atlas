@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0.0",
+  "id": "19-quality-tiers",
+  "title": "画质档位是降级顺序，不是画质等级",
+  "one_liner": "四个档位按钮，砍哪几项、按什么顺序砍，决定了它在低端机上救不救得回来。",
+  "kind": "pipeline",
+  "depth": "baseline",
+  "tags": {
+    "technique": ["quality-tiers", "degraded-fallback"],
+    "medium": ["canvas2d", "css", "dom"],
+    "use_case": ["界面系统", "移动端适配"],
+    "visual_style": ["dark", "industrial"]
+  },
+  "when_to_use": [
+    "同一套实时画面要覆盖从旗舰机到三年前中端机的区间",
+    "需要向别人解释「为什么低档看起来这么糊，但不能不糊」",
+    "要把「自动选档」的规则写进代码，而不是靠用户手动切换"
+  ],
+  "when_not_to_use": [
+    "只有一种设备会打开它（例如展馆固定机器），档位是多余的分支",
+    "画面本来就是静态图，没有可降的东西",
+    "没有实测帧率的手段——档位表很快就会和真实开销脱节"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 22,
+    "runtime_kb": 22,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "任何能跑 Canvas2D 的设备；自动选档会读 WebGL 上下文与浮点纹理扩展"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S05",
+    "author": "见 sources/manifest.json",
+    "note": "档位表与字段取自 S05 的 low/medium/high/ultra 十字段，见 sources/audits/S05-jimao-aaa.audit.md"
+  },
+  "params": [
+    {
+      "name": "渲染分辨率比例",
+      "type": "number",
+      "default": 1.0,
+      "range": "0.55 / 0.75 / 1.0",
+      "effect": "canvas 实际像素相对 CSS 尺寸的比例；0.55 时画面明显发软，但这是最有效的一刀"
+    },
+    {
+      "name": "阴影贴图尺寸",
+      "type": "enum",
+      "default": "2048",
+      "range": "1024 / 2048 / 4096",
+      "effect": "降到 1024 时软阴影边缘出现锯齿块，硬阴影几乎看不出差别"
+    },
+    {
+      "name": "体积步进数",
+      "type": "number",
+      "default": 16,
+      "range": "12 / 16 / 24 / 40",
+      "effect": "雾、光柱的采样步数；低于 16 会出现条带，高于 24 收益迅速递减"
+    },
+    {
+      "name": "平面反射",
+      "type": "number",
+      "default": 0.5,
+      "range": "0 / 0.5 / 1.0",
+      "effect": "水面反射的分辨率倍率；0 时水面变成纯色，是最容易被察觉的一刀"
+    },
+    {
+      "name": "雨效密度",
+      "type": "number",
+      "default": 1.0,
+      "range": "0–1",
+      "effect": "雨丝数量；它是气氛项，砍掉不影响可读性，所以通常排在后段"
+    },
+    {
+      "name": "MSAA 采样数",
+      "type": "enum",
+      "default": "4",
+      "range": "0 / 2 / 4",
+      "effect": "在延迟渲染管线上几乎无效，在前向管线上是性价比最高的一档"
+    }
+  ],
+  "pitfalls": [
+    "降分辨率时如果 UI 也画在同一张 canvas 上，文字会跟着糊。UI 必须放在 DOM 层，只有 3D 内容降采样。",
+    "MSAA 在延迟管线上基本无效——G-buffer 阶段已经把边缘丢了。写档位表前先确认管线类型，否则这一项白占预算。",
+    "切换档位时重建 renderer 会卡几百毫秒。正确做法是复用上下文，只改渲染目标尺寸与参数。",
+    "体积步数从 24 降到 12 会出现明显条带，加一点抖动（dither）比加步数便宜得多。",
+    "自动选档只看 `hardwareConcurrency` 会误判——高核心数的轻薄本照样跑不动独显级别的效果。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "档位的差异体现在动态画面质量，静态截图只能对比「糊与不糊」",
+      "真正的信息是那张字段表，表本身可以直接搬进 PPT 当表格"
+    ],
+    "fallback": "四档各截一张同机位画面拼成 2×2，旁边附字段表；正文用一句话点明「第一刀永远是分辨率」"
+  },
+  "variants": [
+    "三档制：把 medium 与 high 合并，靠动态分辨率浮动兜住中间区间",
+    "只做两档 + 自适应：low / high，中间靠实时降采样，实现简单但画质波动明显"
+  ],
+  "related": ["05-hud-system", "08-degraded-roaming", "18-atmosphere"]
+}

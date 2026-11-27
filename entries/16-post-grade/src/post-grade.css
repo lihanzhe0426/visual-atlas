@@ -1,0 +1,141 @@
+/* ==========================================================================
+   16-post-grade / src/post-grade.css
+   单 pass 后期的 CSS 近似层。结构：
+
+     <div class="pg" data-src="#plate">
+       <div class="pg-gain"><div class="pg-grade">
+         <div class="pg-art">…原始画面…</div>
+         <!-- .pg-bloom / .pg-halo / .pg-ca 由 JS 复制 .pg-art 得到 -->
+       </div></div>
+       <div class="pg-lift"></div><div class="pg-grain"></div>
+       <div class="pg-vig"></div><div class="pg-fade"></div>
+     </div>
+
+   13 个变量全部挂在 .pg 上，与 meta.json 的 params[] 同名：
+   --bloom --grain --ca --hal --vig --tone --sat --con --fade --fadeC
+   --lift --gain --exp
+
+   顺序照 S07 L4323-4328：CA → bloom + hal → exp → tone → con → sat
+   → gain + lift → vig → fade → grain。CSS 没有 tonemap，uTone 退化为
+   --tone-con / --tone-sat 两个档位系数。
+   ========================================================================== */
+
+.pg {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  --bloom: 0.4;
+  --grain: 0.12;
+  --ca: 0.15;
+  --hal: 0.3;
+  --vig: 0.3;
+  --tone-con: 1.04;
+  --tone-sat: 0.96;
+  --sat: 1.06;
+  --con: 1.04;
+  --fade: 0;
+  --fadeC: 0;
+  --lift: 0.04;
+  --gain: 1;
+  --exp: 1;
+  --ca-on: 1;
+}
+
+.pg-gain { position: absolute; inset: 0; filter: brightness(var(--gain)); }
+.pg-grade {
+  position: absolute;
+  inset: 0;
+  filter: brightness(var(--exp))
+          contrast(calc(var(--con) * var(--tone-con)))
+          saturate(calc(var(--sat) * var(--tone-sat)));
+}
+.pg-art,
+.pg-clone { position: absolute; inset: 0; }
+/* 底色副本在色差开启时退场，否则 screen 叠加会把整体提亮一档 */
+.pg-art { opacity: calc(1 - var(--ca-on)); }
+
+/* 高光溢出：亮部副本模糊后 screen。原件的 bloom 走 mip 链，这里只有一级 */
+.pg-clone.bloom {
+  filter: blur(15px) brightness(1.6) contrast(2.1) saturate(1.05);
+  mix-blend-mode: screen;
+  opacity: var(--bloom);
+}
+
+/* 半调暖晕：原件是给 bloom 项乘一个暖色偏置，这里用 sepia 副本近似 */
+.pg-clone.halo {
+  filter: blur(26px) brightness(1.5) contrast(1.7) sepia(0.9) saturate(2.1);
+  mix-blend-mode: screen;
+  opacity: calc(var(--bloom) * var(--hal) * 1.15);
+}
+
+/* 径向色差：三个通道副本按半径错位，screen 合回。
+   原件偏移量是 d·dot(d,d)·uCA，CSS 只能用 scale 近似径向 */
+.pg-ca { position: absolute; inset: 0; opacity: var(--ca-on); }
+.pg-ca .pg-clone { mix-blend-mode: screen; }
+.pg-ca .ch-r { filter: url(#pg-ch-r) blur(0.4px); transform: scale(calc(1 + var(--ca) * 0.028)); }
+.pg-ca .ch-g { filter: url(#pg-ch-g); }
+.pg-ca .ch-b { filter: url(#pg-ch-b) blur(0.4px); transform: scale(calc(1 - var(--ca) * 0.028)); }
+
+.pg-lift {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  mix-blend-mode: screen;
+  opacity: calc(var(--lift) * 1.3);
+  pointer-events: none;
+}
+
+/* 颗粒：静态噪声块，靠位移制造闪动。改 feTurbulence 的 seed 会整张重算 */
+.pg-grain {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+  opacity: var(--grain);
+  pointer-events: none;
+  animation: pg-grain-shift 0.55s steps(3, end) infinite;
+}
+@keyframes pg-grain-shift {
+  0%   { background-position: 0 0; }
+  33%  { background-position: -37px 21px; }
+  66%  { background-position: 24px -29px; }
+  100% { background-position: 0 0; }
+}
+
+.pg-vig {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(115% 92% at 50% 46%,
+    transparent 34%,
+    color-mix(in srgb, var(--surface) 60%, transparent) 72%,
+    var(--surface) 100%);
+  opacity: var(--vig);
+  pointer-events: none;
+}
+
+.pg-fade {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb,
+    var(--surface-sunken) calc((1 - var(--fadeC)) * 100%),
+    var(--ink));
+  opacity: var(--fade);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-grain { animation: none; }
+}
+
+/* 一键看原图：关层不改数值 */
+.pg.pg-raw .pg-clone,
+.pg.pg-raw .pg-ca,
+.pg.pg-raw .pg-lift,
+.pg.pg-raw .pg-grain,
+.pg.pg-raw .pg-vig,
+.pg.pg-raw .pg-fade { opacity: 0; }
+.pg.pg-raw .pg-grade,
+.pg.pg-raw .pg-gain { filter: none; }
+.pg.pg-raw .pg-art { opacity: 1; }

@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>画质档位模拟器</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    padding: 20px 24px 16px;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font: 13px/1.6 var(--font-body);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 14px;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  button, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 1px solid var(--accent-hot); outline-offset: 3px; }
+
+  header { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; }
+  .eyebrow {
+    margin: 0;
+    font: 400 10px/1 var(--font-mono);
+    letter-spacing: 0.3em;
+    color: var(--accent);
+  }
+  h1 {
+    margin: 6px 0 0;
+    font: 500 clamp(19px, 1.9vw, 26px)/1.2 var(--font-display);
+    letter-spacing: 0.14em;
+  }
+  .lede {
+    margin: 0;
+    max-width: 52ch;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--ink-muted);
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 292px;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  .viewport {
+    position: relative;
+    border: 1px solid var(--rule);
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+  }
+  canvas#scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .viewport .stamp {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 5px 9px;
+    font: 400 10px/1.5 var(--font-mono);
+    letter-spacing: 0.12em;
+    color: var(--ink-muted);
+    background: color-mix(in srgb, var(--surface-sunken) 66%, transparent);
+  }
+  .viewport .stamp b { color: var(--ink); font-weight: 400; }
+
+  .panel { display: grid; grid-template-rows: auto auto 1fr; gap: 14px; min-height: 0; }
+  .panel h2 {
+    margin: 0;
+    font: 400 10px/1.4 var(--font-mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tier {
+    border: 1px solid var(--rule);
+    background: transparent;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    display: grid;
+    gap: 3px;
+  }
+  .tier b {
+    font: 400 13px/1.2 var(--font-mono);
+    letter-spacing: 0.16em;
+    color: var(--ink);
+  }
+  .tier span { font: 400 9.5px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--ink-faint); }
+  .tier[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .tier[aria-pressed="true"] b { color: var(--accent-hot); }
+  .tier.auto { grid-column: 1 / -1; }
+  .tier.auto b { color: var(--warn); letter-spacing: 0.2em; }
+
+  .why {
+    border-top: 1px solid var(--rule);
+    padding-top: 10px;
+    min-height: 0;
+    overflow: auto;
+  }
+  .why p {
+    margin: 0 0 6px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+  .why ul {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 3px;
+  }
+  .why li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font: 400 10px/1.5 var(--font-mono);
+    letter-spacing: 0.04em;
+    color: var(--ink-faint);
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 3px;
+  }
+  .why li b { color: var(--ink-muted); font-weight: 400; }
+  .why .score { color: var(--accent); }
+
+  .table-wrap { display: grid; gap: 8px; }
+  .table-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .table-head h2 {
+    margin: 0;
+    font: 400 10px/1.4 var(--font-mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .cost {
+    font: 400 10.5px/1.4 var(--font-mono);
+    letter-spacing: 0.1em;
+    color: var(--ink-muted);
+  }
+  .cost b { color: var(--accent-hot); font-weight: 400; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font: 400 10.5px/1.4 var(--font-mono);
+  }
+  th, td {
+    text-align: right;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-faint);
+    white-space: nowrap;
+  }
+  th:first-child, td:first-child {
+    text-align: left;
+    color: var(--ink-muted);
+    letter-spacing: 0.06em;
+  }
+  thead th { color: var(--ink-faint); font-weight: 400; letter-spacing: 0.14em; }
+  col.on { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  thead th.on { color: var(--accent-hot); }
+  tbody tr td.on { color: var(--ink); }
+  tbody tr.foot td { border-bottom: 0; padding-top: 7px; }
+  tbody tr.foot td.on { color: var(--accent-hot); }
+
+  .legend {
+    margin: 0;
+    font: 400 9.5px/1.5 var(--font-mono);
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="eyebrow">19 / QUALITY TIERS</p>
+    <h1>档位是降级顺序，不是画质等级</h1>
+  </div>
+  <p class="lede">
+    同一个场景，四组参数。每降一档都在丢同几样东西：像素、采样、阴影分辨率、体积步数。
+    看懂这四列，就知道自己的页面该切三档还是五档。
+  </p>
+</header>
+
+<div class="main">
+  <div class="viewport">
+    <canvas id="scene" width="640" height="360" aria-label="示意场景"></canvas>
+    <div class="stamp"><b id="stamp-tier">high</b> · <span id="stamp-res">640×360</span> · 雨丝 <span id="stamp-rain">180</span></div>
+  </div>
+
+  <div class="panel">
+    <div>
+      <h2>选择档位</h2>
+      <div class="tiers" id="tiers" role="group" aria-label="画质档位"></div>
+    </div>
+    <div>
+      <h2>自动判定</h2>
+      <div class="tiers">
+        <button class="tier auto" id="auto" type="button">
+          <b>自动选档</b>
+          <span>按核心数、像素比、GPU 型号与浮点纹理支持粗判</span>
+        </button>
+      </div>
+    </div>
+    <div class="why">
+      <p id="why-text">四个档位由三个瓶颈决定：填充率（scale、msaa）、带宽（shadow、tex）、逐像素计算（volSteps、planar、bloom）。</p>
+      <ul id="why-list"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <div class="table-head">
+    <h2>字段与相对开销</h2>
+    <p class="cost">当前 <b id="cost-tier">high</b> · 相对开销 <b id="cost-value">2.34×</b> · 预算 <b id="cost-budget">16.7ms</b> / 帧</p>
+  </div>
+  <table>
+    <colgroup id="cols"></colgroup>
+    <thead>
+      <tr>
+        <th scope="col">字段</th>
+        <th scope="col" data-tier="low">low</th>
+        <th scope="col" data-tier="medium">medium</th>
+        <th scope="col" data-tier="high">high</th>
+        <th scope="col" data-tier="ultra">ultra</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <p class="legend">
+    相对开销以 low 为 1.00，只用于横向比较，不是毫秒数。真实毫秒取决于 GPU 与驱动。
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TIERS = {
+    low:    { scale: 0.55, msaa: 0, shadow: 1024, tex: 256,  volSteps: 12, ao: false, planar: 0,   bloom: false, motionBlur: false, rain: 0.35 },
+    medium: { scale: 0.75, msaa: 2, shadow: 2048, tex: 512,  volSteps: 16, ao: true,  planar: 0.5, bloom: true,  motionBlur: false, rain: 0.7 },
+    high:   { scale: 1.0,  msaa: 4, shadow: 4096, tex: 1024, volSteps: 24, ao: true,  planar: 0.5, bloom: true,  motionBlur: true,  rain: 1.0 },
+    ultra:  { scale: 1.0,  msaa: 4, shadow: 4096, tex: 2048, volSteps: 40, ao: true,  planar: 1.0, bloom: true,  motionBlur: true,  rain: 1.0 }
+  };
+
+  var ORDER = ['low', 'medium', 'high', 'ultra'];
+  var state = { tier: 'high', reason: [] };
+
+  // ---- token 取值：画布用色不新增色值 ----
+  var cs = getComputedStyle(document.documentElement);
+  function token(name) { return (cs.getPropertyValue(name) || '').trim(); }
+  function rgb(hex) {
+    hex = (hex || '#000000').replace('#', '');
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    var n = parseInt(hex, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mix(a, b, t) {
+    var A = rgb(a), B = rgb(b);
+    return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+  }
+  function rgba(c, a) {
+    return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a + ')';
+  }
+  var T = {
+    surface: token('--surface'),
+    raised: token('--surface-raised'),
+    ink: token('--ink'),
+    accent: token('--accent'),
+    warn: token('--warn')
+  };
+
+  // ---- 场景绘制 ----
+  var canvas = document.getElementById('scene');
+  var ctx = canvas.getContext('2d');
+  var W = 640, H = 360;
+  var HORIZON = 208;
+  var drops = [];
+  var t0 = performance.now();
+
+  for (var i = 0; i < 220; i++) {
+    drops.push({
+      x: Math.random() * (W + 80) - 40,
+      y: Math.random() * H,
+      len: 7 + Math.random() * 13,
+      spd: 260 + Math.random() * 240
+    });
+  }
+
+  function draw(now) {
+    var q = TIERS[state.tier];
+    var w = canvas.width, h = canvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.setTransform(w / W, 0, 0, h / H, 0, 0);
+
+    var dt = Math.min(48, now - t0) / 1000;
+    t0 = now;
+
+    // 天空
+    var sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
+    sky.addColorStop(0, rgba(mix(T.surface, T.raised, 0.35), 1));
+    sky.addColorStop(0.72, rgba(mix(T.surface, T.accent, 0.10), 1));
+    sky.addColorStop(1, rgba(mix(T.surface, T.accent, 0.34), 1));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, HORIZON);
+
+    // 远侧建筑：几条硬边剪影
+    ctx.fillStyle = rgba(mix(T.surface, T.raised, 0.55), 1);
+    var blocks = [[396, 62, 44, 84], [446, 96, 30, 50], [486, 44, 58, 102], [552, 78, 40, 68], [600, 30, 34, 116]];
+    for (var b = 0; b < blocks.length; b++) {
+      var bl = blocks[b];
+      ctx.fillRect(bl[0], HORIZON - bl[3], bl[2], bl[3]);
+    }
+
+    // 水面
+    var sea = ctx.createLinearGradient(0, HORIZON, 0, H);
+    sea.addColorStop(0, rgba(mix(T.surface, T.accent, 0.14), 1));
+    sea.addColorStop(0.55, rgba(mix(T.surface, T.raised, 0.5), 1));
+    sea.addColorStop(1, rgba(T.surface, 1));
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, HORIZON, W, H - HORIZON);
+
+    // 水面上的倒影：竖向拉长的光柱，越远越窄
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var refl = ctx.createLinearGradient(0, HORIZON, 0, H - 10);
+    refl.addColorStop(0, rgba(rgb(T.accent), 0.30 * (0.4 + q.planar)));
+    refl.addColorStop(0.45, rgba(rgb(T.accent), 0.10 * (0.4 + q.planar)));
+    refl.addColorStop(1, rgba(rgb(T.accent), 0));
+    ctx.fillStyle = refl;
+    ctx.beginPath();
+    ctx.moveTo(166, HORIZON);
+    ctx.lineTo(200, HORIZON);
+    ctx.lineTo(232, H - 6);
+    ctx.lineTo(140, H - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 灯柱阴影：只有 shadow > 0 才画；贴图越大边缘越软
+    if (q.shadow > 0) {
+      ctx.save();
+      ctx.filter = 'blur(' + (q.shadow >= 4096 ? 5 : q.shadow >= 2048 ? 3 : 1.4) + 'px)';
+      ctx.fillStyle = rgba([0, 0, 0], 0.55);
+      ctx.beginPath();
+      ctx.moveTo(178, HORIZON + 8);
+      ctx.lineTo(190, HORIZON + 8);
+      ctx.lineTo(330, 300);
+      ctx.lineTo(236, 302);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 灯柱本体
+    ctx.fillStyle = rgba(mix(T.raised, T.ink, 0.18), 1);
+    ctx.fillRect(176, 150, 6, HORIZON + 40 - 150);
+    ctx.fillRect(176, 146, 34, 4);
+
+    // 灯头
+    var lampX = 208, lampY = 152;
+    ctx.fillStyle = rgba(mix(T.ink, T.accent, 0.6), 1);
+    ctx.fillRect(lampX - 6, lampY - 4, 12, 8);
+
+    // 灯光锥
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var cone = ctx.createLinearGradient(lampX, lampY, lampX, 330);
+    cone.addColorStop(0, rgba(rgb(T.accent), 0.34));
+    cone.addColorStop(1, rgba(rgb(T.accent), 0));
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(lampX - 5, lampY);
+    ctx.lineTo(lampX + 5, lampY);
+    ctx.lineTo(lampX + 64, 330);
+    ctx.lineTo(lampX - 86, 330);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 泛光：三层径向光斑，强度与半径由 bloom 决定
+    var bloomK = q.bloom ? 1 : 0.22;
+    var rings = [[16, 0.85], [46, 0.34], [120, 0.12]];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var r = 0; r < rings.length; r++) {
+      var rad = rings[r][0] * (1 + 0.5 * bloomK);
+      var g = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, rad);
+      g.addColorStop(0, rgba(rgb(T.accent), rings[r][1] * bloomK));
+      g.addColorStop(1, rgba(rgb(T.accent), 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(lampX, lampY, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 雨丝
+    var count = Math.round(q.rain * drops.length);
+    ctx.strokeStyle = rgba(rgb(T.ink), 0.30);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var d = 0; d < count; d++) {
+      var p = drops[d];
+      p.y += p.spd * dt;
+      if (p.y > H + 20) { p.y = -20; p.x = Math.random() * (W + 80) - 40; }
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - 1.6, p.y + p.len);
+    }
+    ctx.stroke();
+
+    // 地平线：一条 1px 线，分辨率低时会跟着糊
+    ctx.fillStyle = rgba(rgb(T.ink), 0.22);
+    ctx.fillRect(0, HORIZON, W, 1);
+  }
+
+  function resizeCanvas() {
+    var q = TIERS[state.tier];
+    canvas.width = Math.round(W * q.scale);
+    canvas.height = Math.round(H * q.scale);
+    canvas.style.filter = q.motionBlur ? 'blur(1.1px)' : 'none';
+  }
+
+  // ---- 开销估算 ----
+  function cost(q) {
+    var px = q.scale * q.scale;
+    var msaa = 1 + q.msaa * 0.18;
+    var shadow = Math.pow(q.shadow / 2048, 2) * 0.35;
+    var tex = Math.max(0, Math.log2(q.tex / 256)) * 0.05;
+    var vol = q.volSteps * 0.015;
+    var ao = q.ao ? 0.08 : 0;
+    var planar = q.planar * 0.25;
+    var bloom = q.bloom ? 0.12 : 0;
+    var mb = q.motionBlur ? 0.10 : 0;
+    var rain = q.rain * 0.08;
+    return px * msaa + shadow + tex + vol + ao + planar + bloom + mb + rain;
+  }
+  var BASE = cost(TIERS.low);
+
+  // ---- 表格 ----
+  var FIELDS = [
+    ['scale', '渲染分辨率比例', function (q) { return q.scale.toFixed(2) + '×'; }],
+    ['msaa', 'MSAA 采样数', function (q) { return q.msaa ? q.msaa + '×' : '关'; }],
+    ['shadow', '阴影贴图', function (q) { return q.shadow ? q.shadow + '²' : '关'; }],
+    ['tex', '纹理尺寸', function (q) { return q.tex + 'px'; }],
+    ['volSteps', '体积步数', function (q) { return String(q.volSteps); }],
+    ['ao', '环境光遮蔽', function (q) { return q.ao ? '开' : '关'; }],
+    ['planar', '平面反射', function (q) { return q.planar ? q.planar.toFixed(2) : '关'; }],
+    ['bloom', '泛光', function (q) { return q.bloom ? '开' : '关'; }],
+    ['motionBlur', '运动模糊', function (q) { return q.motionBlur ? '开' : '关'; }],
+    ['rain', '雨丝密度', function (q) { return q.rain.toFixed(2); }]
+  ];
+
+  function renderTable() {
+    var cols = document.getElementById('cols');
+    cols.innerHTML = '<col>' + ORDER.map(function (t) {
+      return '<col class="' + (t === state.tier ? 'on' : '') + '">';
+    }).join('');
+
+    var head = document.querySelectorAll('thead th[data-tier]');
+    for (var i = 0; i < head.length; i++) {
+      head[i].classList.toggle('on', head[i].dataset.tier === state.tier);
+    }
+
+    var body = document.getElementById('tbody');
+    var html = FIELDS.map(function (f) {
+      return '<tr><td>' + f[1] + '</td>' + ORDER.map(function (t) {
+        return '<td class="' + (t === state.tier ? 'on' : '') + '">' + f[2](TIERS[t]) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+
+    html += '<tr class="foot"><td>相对开销</td>' + ORDER.map(function (t) {
+      return '<td class="' + (t === state.tier ? 'on' : '') + '">' + (cost(TIERS[t]) / BASE).toFixed(2) + '×</td>';
+    }).join('') + '</tr>';
+
+    body.innerHTML = html;
+
+    document.getElementById('cost-tier').textContent = state.tier;
+    document.getElementById('cost-value').textContent = (cost(TIERS[state.tier]) / BASE).toFixed(2) + '×';
+  }
+
+  // ---- 档位切换 ----
+  function apply(tier) {
+    state.tier = tier;
+    var q = TIERS[tier];
+    resizeCanvas();
+    renderTable();
+
+    document.getElementById('stamp-tier').textContent = tier;
+    document.getElementById('stamp-res').textContent = canvas.width + '×' + canvas.height;
+    document.getElementById('stamp-rain').textContent = String(Math.round(q.rain * drops.length));
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute('aria-pressed', String(buttons[i].dataset.tier === tier));
+    }
+  }
+
+  var tiersBox = document.getElementById('tiers');
+  var buttons = [];
+  var LABEL = { low: '最低', medium: '中', high: '高', ultra: '极高' };
+  ORDER.forEach(function (t) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tier';
+    b.dataset.tier = t;
+    b.innerHTML = '<b>' + t + '</b><span>' + LABEL[t] + ' · ' + (cost(TIERS[t]) / BASE).toFixed(2) + '× 开销</span>';
+    b.addEventListener('click', function () { state.reason = []; renderWhy(); apply(t); });
+    tiersBox.appendChild(b);
+    buttons.push(b);
+  });
+
+  // ---- 自动选档 ----
+  var probe = null;
+  function probeGPU() {
+    if (probe) return probe;
+    var out = { name: '', floatTex: false, ok: false };
+    try {
+      var c = document.createElement('canvas');
+      var g = c.getContext('webgl2') || c.getContext('webgl');
+      if (g) {
+        out.ok = true;
+        var ext = g.getExtension('WEBGL_debug_renderer_info');
+        out.name = String(ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER) || '');
+        out.floatTex = !!(g.getExtension('EXT_color_buffer_float') || g.getExtension('OES_texture_float'));
+        var lose = g.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      }
+    } catch (e) { /* 探测失败按最低档处理 */ }
+    probe = out;
+    return out;
+  }
+
+  function autoPick() {
+    var cores = navigator.hardwareConcurrency || 4;
+    var dpr = window.devicePixelRatio || 1;
+    var area = (window.screen.width || 1280) * (window.screen.height || 720);
+    var gpu = probeGPU();
+    var mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    var score = 0;
+    var why = [];
+
+    if (cores >= 8) { score += 2; why.push(['CPU 核心 ' + cores, '+2']); }
+    else if (cores >= 4) { score += 1; why.push(['CPU 核心 ' + cores, '+1']); }
+    else why.push(['CPU 核心 ' + cores, '0']);
+
+    if (dpr >= 2.5) { score -= 1; why.push(['像素比 ' + dpr.toFixed(2), '-1']); }
+    else if (dpr <= 1.25) { score += 1; why.push(['像素比 ' + dpr.toFixed(2), '+1']); }
+    else why.push(['像素比 ' + dpr.toFixed(2), '0']);
+
+    if (area > 4.0e6) { score -= 1; why.push(['屏幕 ' + Math.round(area / 1e6 * 10) / 10 + ' MP', '-1']); }
+    else why.push(['屏幕 ' + Math.round(area / 1e6 * 10) / 10 + ' MP', '0']);
+
+    var name = gpu.name || '未取到';
+    if (/SwiftShader|llvmpipe|Software|Mali|Adreno|PowerVR/i.test(name)) {
+      score -= 2; why.push(['GPU ' + shortGpu(name), '-2']);
+    } else if (/Intel/i.test(name) && !/Arc/i.test(name)) {
+      score -= 1; why.push(['GPU ' + shortGpu(name), '-1']);
+    } else if (/Apple|NVIDIA|GeForce|Radeon|AMD|Arc/i.test(name)) {
+      score += 1; why.push(['GPU ' + shortGpu(name), '+1']);
+    } else {
+      why.push(['GPU ' + shortGpu(name), '0']);
+    }
+
+    if (gpu.floatTex) { score += 1; why.push(['浮点渲染目标', '+1']); }
+    else { score -= 1; why.push(['浮点渲染目标', '-1']); }
+
+    if (mobile && score > 1) { score = 1; why.push(['移动端封顶', '： medium']); }
+
+    var tier = score >= 4 ? 'ultra' : score >= 2 ? 'high' : score >= 0 ? 'medium' : 'low';
+    why.push(['合计', String(score)]);
+    return { tier: tier, why: why };
+  }
+
+  function shortGpu(n) {
+    var m = n.match(/(Apple|NVIDIA|GeForce|Radeon|AMD|Intel|Arc|Mali|Adreno|PowerVR|SwiftShader|llvmpipe)[^,()]*/i);
+    var s = m ? m[0] : n;
+    return s.length > 22 ? s.slice(0, 22) : s;
+  }
+
+  function renderWhy() {
+    var list = document.getElementById('why-list');
+    if (!state.reason.length) {
+      document.getElementById('why-text').textContent =
+        '四个档位由三个瓶颈决定：填充率（scale、msaa）、带宽（shadow、tex）、逐像素计算（volSteps、planar、bloom）。';
+      list.innerHTML = '';
+      return;
+    }
+    document.getElementById('why-text').textContent =
+      '按当前设备打分，落到 ' + state.tier + ' 档。每一项都是粗判，取不到就按低一档算。';
+    list.innerHTML = state.reason.map(function (r) {
+      var cls = r[0] === '合计' ? ' class="score"' : '';
+      return '<li' + cls + '><span>' + r[0] + '</span><b>' + r[1] + '</b></li>';
+    }).join('');
+  }
+
+  document.getElementById('auto').addEventListener('click', function () {
+    var pick = autoPick();
+    state.reason = pick.why;
+    apply(pick.tier);
+    renderWhy();
+  });
+
+  var budget = document.getElementById('cost-budget');
+  budget.textContent = (1000 / 60).toFixed(1) + 'ms';
+
+  apply(state.tier);
+
+  function loop(now) {
+    draw(now || performance.now());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  window.addEventListener('resize', function () {
+    canvas.style.width = '100%';
+  });
+})();
+</script>
+</body>
+</html>

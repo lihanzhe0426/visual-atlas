@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-26T19:30:45+08:00",
+  "generated_at": "2026-11-27T20:30:08+08:00",
   "generator": "scripts/build_index.py",
   "repo": {
     "name": "visual-atlas",
@@ -8,12 +8,12 @@
   },
   "canonical": "AGENTS.md",
   "counts": {
-    "total": 10,
-    "deep": 6,
+    "total": 19,
+    "deep": 8,
     "by_ppt": {
-      "screenshot": 7,
+      "screenshot": 14,
       "safe": 1,
-      "html_only": 2
+      "html_only": 4
     }
   },
   "themes": [
@@ -240,6 +240,32 @@
       "demo": "entries/07-deck-transition/demo/index.html"
     },
     {
+      "id": "08-degraded-roaming",
+      "title": "同一段流程的两个渲染版本",
+      "one_liner": "设备跑不动的时候，是把画质一路往下调，还是干脆给它另一条路？",
+      "kind": "pipeline",
+      "depth": "baseline",
+      "tech": [
+        "degraded-fallback",
+        "state-machine"
+      ],
+      "medium": [
+        "canvas2d",
+        "dom"
+      ],
+      "use_case": [
+        "交互演示",
+        "移动端适配"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S13",
+      "path": "entries/08-degraded-roaming/",
+      "demo": "entries/08-degraded-roaming/demo/index.html"
+    },
+    {
       "id": "09-untranslatable-museum",
       "title": "单视口站台展陈：纸幕分栏、金粉字与卷轴图录",
       "one_liner": "五六个展区塞进一条长页，观众滚到第三屏就忘了自己在哪；换成一屏一站、文字压在纸幕上、器物从右侧透出来，目录才有「走进一间屋」的感觉。",
@@ -323,9 +349,227 @@
       "source": "S06",
       "path": "entries/11-fluid-dye/",
       "demo": "entries/11-fluid-dye/demo/index.html"
+    },
+    {
+      "id": "12-gray-scott",
+      "title": "GPU 反应扩散：Gray–Scott 的斑与纹",
+      "one_liner": "讲自组织时，静态图只给一个结果；把喂料率与杀灭率做成两个旋钮，斑为什么长成条纹、又为什么整片熄灭，才有得看。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "gray-scott"
+      ],
+      "medium": [
+        "webgl2"
+      ],
+      "use_case": [
+        "交互演示",
+        "沉浸式展陈"
+      ],
+      "perf": "medium",
+      "contexts": 1,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/12-gray-scott/",
+      "demo": "entries/12-gray-scott/demo/index.html"
+    },
+    {
+      "id": "13-verlet-banner",
+      "title": "挂轴布料：Verlet 网格、可撕裂与卷起约束",
+      "one_liner": "要做一幅能卷起、能撕开的挂轴，难点不在布料本身，而在卷起的那一段要交出自由度、贴到轴上，还不能把整块布拽散。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "verlet-cloth"
+      ],
+      "medium": [
+        "canvas2d",
+        "no-dependency"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "交互演示"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/13-verlet-banner/",
+      "demo": "entries/13-verlet-banner/demo/index.html"
+    },
+    {
+      "id": "14-dft-outline",
+      "title": "用傅里叶级数逼近字形轮廓",
+      "one_liner": "讲「简化到什么程度还认得出」时，静态图只能给出一张最终轮廓；拖动保留的谐波数，笔画从几个椭圆长成完整的字，被丢掉的信息才看得见。",
+      "kind": "effect",
+      "depth": "deep",
+      "tech": [
+        "dft-outline",
+        "svg-path-draw"
+      ],
+      "medium": [
+        "canvas2d",
+        "no-dependency"
+      ],
+      "use_case": [
+        "方法论流程讲解",
+        "交互演示"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/14-dft-outline/",
+      "demo": "entries/14-dft-outline/demo/index.html"
+    },
+    {
+      "id": "15-karplus-strong",
+      "title": "拨弦合成与二维水波同屏",
+      "one_liner": "讲「一根弦怎么发声」时，示波器只给出波形，看不出能量去了哪里；把同一根弦的位移画成水面，拨一下，声与纹同时出现，延迟线、阻尼、反馈才对应得上。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "wave-equation"
+      ],
+      "medium": [
+        "canvas2d",
+        "no-dependency"
+      ],
+      "use_case": [
+        "交互演示",
+        "方法论流程讲解"
+      ],
+      "perf": "medium",
+      "contexts": 0,
+      "ppt": "html_only",
+      "integration": "copy-paste",
+      "source": "S06",
+      "path": "entries/15-karplus-strong/",
+      "demo": "entries/15-karplus-strong/demo/index.html"
+    },
+    {
+      "id": "16-post-grade",
+      "title": "单 pass 后期参数台：13 个 uniform 各自在画面上做什么",
+      "one_liner": "同一套版式加了后期之后，每页都「有质感」，但被问颗粒加多少、暗角压多深时只能凭感觉；13 个参数不摊开，过量与不足的边界永远说不清。",
+      "kind": "pipeline",
+      "depth": "baseline",
+      "tech": [
+        "post-process",
+        "film-grain",
+        "bloom",
+        "halftone",
+        "vignette"
+      ],
+      "medium": [
+        "css",
+        "svg",
+        "dom"
+      ],
+      "use_case": [
+        "方法论流程讲解",
+        "交互演示"
+      ],
+      "perf": "medium",
+      "contexts": 0,
+      "ppt": "html_only",
+      "integration": "copy-paste",
+      "source": "S07",
+      "path": "entries/16-post-grade/",
+      "demo": "entries/16-post-grade/demo/index.html"
+    },
+    {
+      "id": "17-glyph-atlas",
+      "title": "字形图集与竖排写字",
+      "one_liner": "要在 3D 场景里铺满文字，是给每个字建网格，还是先把字排成一张图？",
+      "kind": "effect",
+      "depth": "deep",
+      "tech": [
+        "glyph-atlas",
+        "writing-mode",
+        "css-property",
+        "mask-image"
+      ],
+      "medium": [
+        "canvas2d",
+        "css",
+        "svg"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "长页叙事"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S07",
+      "path": "entries/17-glyph-atlas/",
+      "demo": "entries/17-glyph-atlas/demo/index.html"
+    },
+    {
+      "id": "18-atmosphere",
+      "title": "大气散射天空与 AgX 色调映射",
+      "one_liner": "天空的亮度跨三个数量级，直接写进 0 到 1 的色值只剩一块硬边的白斑，日出与正午看起来一样。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "atmosphere-scattering",
+        "tone-mapping"
+      ],
+      "medium": [
+        "webgl2"
+      ],
+      "use_case": [
+        "沉浸式展陈",
+        "交互演示",
+        "对照说明"
+      ],
+      "perf": "medium",
+      "contexts": 1,
+      "ppt": "screenshot",
+      "integration": "needs-rewrite",
+      "source": "S05",
+      "path": "entries/18-atmosphere/",
+      "demo": "entries/18-atmosphere/demo/index.html"
+    },
+    {
+      "id": "19-quality-tiers",
+      "title": "画质档位是降级顺序，不是画质等级",
+      "one_liner": "四个档位按钮，砍哪几项、按什么顺序砍，决定了它在低端机上救不救得回来。",
+      "kind": "pipeline",
+      "depth": "baseline",
+      "tech": [
+        "quality-tiers",
+        "degraded-fallback"
+      ],
+      "medium": [
+        "canvas2d",
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "界面系统",
+        "移动端适配"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S05",
+      "path": "entries/19-quality-tiers/",
+      "demo": "entries/19-quality-tiers/demo/index.html"
     }
   ],
   "tag_index": {
+    "atmosphere-scattering": [
+      "18-atmosphere"
+    ],
+    "bloom": [
+      "16-post-grade"
+    ],
     "camera-follow": [
       "01-scroll-camera"
     ],
@@ -349,17 +593,33 @@
       "10-css-cabinet"
     ],
     "css-property": [
-      "10-css-cabinet"
+      "10-css-cabinet",
+      "17-glyph-atlas"
     ],
     "degraded-fallback": [
       "05-hud-system",
-      "06-specimen-shell"
+      "06-specimen-shell",
+      "08-degraded-roaming",
+      "19-quality-tiers"
+    ],
+    "dft-outline": [
+      "14-dft-outline"
     ],
     "film-grain": [
-      "07-deck-transition"
+      "07-deck-transition",
+      "16-post-grade"
+    ],
+    "glyph-atlas": [
+      "17-glyph-atlas"
     ],
     "gpu-fluid": [
       "11-fluid-dye"
+    ],
+    "gray-scott": [
+      "12-gray-scott"
+    ],
+    "halftone": [
+      "16-post-grade"
     ],
     "hud-overlay": [
       "05-hud-system"
@@ -369,7 +629,8 @@
     ],
     "mask-image": [
       "05-hud-system",
-      "07-deck-transition"
+      "07-deck-transition",
+      "17-glyph-atlas"
     ],
     "merged-geometry": [
       "03-hex-planet"
@@ -383,7 +644,8 @@
     ],
     "post-process": [
       "02-paper-wgsl",
-      "07-deck-transition"
+      "07-deck-transition",
+      "16-post-grade"
     ],
     "preserve-3d": [
       "07-deck-transition",
@@ -391,6 +653,9 @@
     ],
     "procedural-geometry": [
       "03-hex-planet"
+    ],
+    "quality-tiers": [
+      "19-quality-tiers"
     ],
     "reticle": [
       "05-hud-system"
@@ -414,21 +679,34 @@
     "state-machine": [
       "06-specimen-shell",
       "07-deck-transition",
+      "08-degraded-roaming",
       "09-untranslatable-museum"
     ],
     "svg-path-draw": [
-      "01-scroll-camera"
+      "01-scroll-camera",
+      "14-dft-outline"
+    ],
+    "tone-mapping": [
+      "18-atmosphere"
     ],
     "type-scale": [
       "05-hud-system",
       "07-deck-transition"
     ],
+    "verlet-cloth": [
+      "13-verlet-banner"
+    ],
     "vignette": [
-      "07-deck-transition"
+      "07-deck-transition",
+      "16-post-grade"
+    ],
+    "wave-equation": [
+      "15-karplus-strong"
     ],
     "writing-mode": [
       "09-untranslatable-museum",
-      "10-css-cabinet"
+      "10-css-cabinet",
+      "17-glyph-atlas"
     ],
     "xpbd": [
       "04-xpbd-cloth"
@@ -439,11 +717,19 @@
       "04-xpbd-cloth",
       "05-hud-system",
       "07-deck-transition",
+      "08-degraded-roaming",
       "10-css-cabinet",
-      "11-fluid-dye"
+      "11-fluid-dye",
+      "12-gray-scott",
+      "13-verlet-banner",
+      "14-dft-outline",
+      "15-karplus-strong",
+      "16-post-grade",
+      "18-atmosphere"
     ],
     "对照说明": [
-      "10-css-cabinet"
+      "10-css-cabinet",
+      "18-atmosphere"
     ],
     "封面转场": [
       "02-paper-wgsl",
@@ -451,7 +737,10 @@
     ],
     "方法论流程讲解": [
       "01-scroll-camera",
-      "07-deck-transition"
+      "07-deck-transition",
+      "14-dft-outline",
+      "15-karplus-strong",
+      "16-post-grade"
     ],
     "时间线推进": [
       "01-scroll-camera"
@@ -464,18 +753,28 @@
       "06-specimen-shell",
       "09-untranslatable-museum",
       "10-css-cabinet",
-      "11-fluid-dye"
+      "11-fluid-dye",
+      "12-gray-scott",
+      "13-verlet-banner",
+      "17-glyph-atlas",
+      "18-atmosphere"
     ],
     "界面系统": [
-      "05-hud-system"
+      "05-hud-system",
+      "19-quality-tiers"
     ],
     "目录与导航": [
       "06-specimen-shell",
       "09-untranslatable-museum"
     ],
+    "移动端适配": [
+      "08-degraded-roaming",
+      "19-quality-tiers"
+    ],
     "长页叙事": [
       "01-scroll-camera",
-      "06-specimen-shell"
+      "06-specimen-shell",
+      "17-glyph-atlas"
     ]
   },
   "pending": [

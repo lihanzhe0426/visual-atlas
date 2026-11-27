@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0.0",
+  "id": "08-degraded-roaming",
+  "title": "同一段流程的两个渲染版本",
+  "one_liner": "设备跑不动的时候，是把画质一路往下调，还是干脆给它另一条路？",
+  "kind": "pipeline",
+  "depth": "baseline",
+  "tags": {
+    "technique": ["degraded-fallback", "state-machine"],
+    "medium": ["canvas2d", "dom"],
+    "use_case": ["交互演示", "移动端适配"],
+    "visual_style": ["atmospheric", "dark"]
+  },
+  "when_to_use": [
+    "页面有一段必须按顺序走完的流程，而每一步都想要画面配合",
+    "受众里有相当比例的低端机或无 JS 环境，且你愿意为它们单独留一条路",
+    "流程的含金量在顺序与仪式感，不在于画面能拉多满"
+  ],
+  "when_not_to_use": [
+    "流程只有一步，降级与不降级看不出差别",
+    "画面本身就是全部内容（例如商品展示），降级版等于没有内容",
+    "没有人力维护两条渲染路径——第二条路会慢慢烂掉，比没有更糟"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 43,
+    "runtime_kb": 43,
+    "heaviest_file": "demo/index.html"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "任何能跑 Canvas2D 的设备；无 JS 时靠 noscript 里的另一条路由"
+  },
+  "source": {
+    "origin": "remote",
+    "ref": "S13",
+    "author": "妖怪神社 YOKAI.JP",
+    "note": "2026-11-27 抓取 shrine.html、tour-engine.js、shrine.css、海报图各一，入 sources/originals/yokai/"
+  },
+  "params": [
+    {
+      "name": "降级判定依据",
+      "type": "enum",
+      "default": "webgl2",
+      "range": "webgl2 / 强制 3D / 强制静态",
+      "effect": "决定走哪条渲染路径；自动档读 WebGL2 上下文是否存在"
+    },
+    {
+      "name": "视差强度",
+      "type": "number",
+      "default": 0.55,
+      "range": "0–1.2",
+      "effect": "指针位移映射到场景层位移的系数；到 1.2 时前后景已经错位到不自然"
+    },
+    {
+      "name": "粒子数",
+      "type": "number",
+      "default": 90,
+      "range": "0–240",
+      "effect": "飘浮光点数量；它是唯一在两条路径都保留的效果，也是性能最先让步的一项"
+    },
+    {
+      "name": "状态机步长",
+      "type": "number",
+      "default": 620,
+      "range": "200–1600 ms",
+      "effect": "每一步停留多久后允许下一步；低于 300ms 时用户来不及读提示"
+    },
+    {
+      "name": "过渡时长",
+      "type": "number",
+      "default": 420,
+      "range": "120–1200 ms",
+      "effect": "步与步之间的淡入淡出；转场期间所有动作按钮保持禁用"
+    }
+  ],
+  "pitfalls": [
+    "canvas 与 DOM 各自监听 scroll 会差一帧——手指停下时文字与画面错位。两边必须由同一个 rAF 统一推进，DOM 只写 transform。",
+    "prefers-reduced-motion 只作用于 CSS，canvas 里的动画不会自己停。要在 matchMedia 上挂监听，命中时把粒子数降到 0、视差系数置 0。",
+    "把 canvas 隐藏起来但不停 rAF，风扇照转、电池照耗。切到静态版时先 cancelAnimationFrame，再 display:none。",
+    "noscript 里那条指向轻量页的链接是唯一对无 JS 用户的交代。删掉它等于把这条路封死，而搜索引擎看到的是一个空壳。",
+    "状态流转期间不禁用动作按钮，连点会跳步——第二步的动画还没结束就已经进入第三步，画面停在中间态。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "视差依赖指针位置，静态导出后只剩一帧",
+      "状态机的价值在「一步只开一个动作」，单张图讲不出这个约束"
+    ],
+    "fallback": "截三张：3D 版、静态版、最后一步结果，旁边用箭头标出四步顺序；正文里写明「转场期间按钮禁用」这一条规则"
+  },
+  "variants": [
+    "只保留状态机，渲染全部交给静态图——最省，但仪式感没了",
+    "用 prefers-reduced-motion 代替能力探测——对「用户主动要求减少动效」比「设备差」更准确，但挡不住低端机"
+  ],
+  "related": ["09-untranslatable-museum", "19-quality-tiers"]
+}

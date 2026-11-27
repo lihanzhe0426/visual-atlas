@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>大气散射与三种色调映射</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    padding: 20px 24px 18px;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font: 13px/1.6 var(--font-body);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 14px;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 1px solid var(--accent-hot); outline-offset: 3px; }
+
+  header { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+  .eyebrow {
+    margin: 0;
+    font: 400 10px/1 var(--font-mono);
+    letter-spacing: 0.3em;
+    color: var(--accent);
+  }
+  h1 {
+    margin: 6px 0 0;
+    font: 500 clamp(19px, 1.9vw, 26px)/1.2 var(--font-display);
+    letter-spacing: 0.14em;
+  }
+  .lede {
+    margin: 0;
+    max-width: 46ch;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--ink-muted);
+  }
+
+  .stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 268px;
+    gap: 12px;
+    min-height: 0;
+  }
+  canvas#gl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  figure.pane {
+    position: relative;
+    margin: 0;
+    border: 1px solid var(--rule);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pane figcaption {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 5px 9px;
+    font: 400 10px/1.4 var(--font-mono);
+    letter-spacing: 0.16em;
+    color: var(--ink-muted);
+    background: color-mix(in srgb, var(--surface-sunken) 62%, transparent);
+  }
+  .pane figcaption b { color: var(--ink); font-weight: 400; }
+  .col {
+    display: grid;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .under {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 268px;
+    gap: 12px;
+    align-items: start;
+  }
+  .legend-block { display: grid; gap: 5px; }
+  .legend-bar {
+    height: 9px;
+    border: 1px solid var(--rule);
+  }
+  .legend-labels {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    font: 400 9.5px/1.4 var(--font-mono);
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
+  }
+  .legend-labels span:last-child { color: var(--warn); }
+  .clip-note {
+    margin: 3px 0 0;
+    font: 400 10px/1.5 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+  .clip-note b { color: var(--warn); font-weight: 400; }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+  .ctrl { display: grid; gap: 3px; min-width: 0; }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font: 400 9.5px/1.4 var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .ctrl label output { color: var(--ink); }
+  input[type="range"] {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+    height: 16px;
+  }
+  .tools { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+  .tool {
+    border: 1px solid var(--rule);
+    background: transparent;
+    padding: 5px 10px;
+    font: 400 10px/1 var(--font-mono);
+    letter-spacing: 0.14em;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+  .tool[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-hot); }
+  .warn-line {
+    grid-column: 1 / -1;
+    margin: 0;
+    font: 400 10px/1.5 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--warn);
+  }
+  .warn-line[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="eyebrow">18 / ATMOSPHERE · TONE MAPPING</p>
+    <h1>天空是一段积分，映射是一次压缩</h1>
+  </div>
+  <p class="lede">
+    同一个 HDR 场景，三种映射落到 8 位屏幕上。无映射把超过 1.0 的部分切掉，
+    Reinhard 把高光压成灰白，AgX 在对数域里分段压缩，颜色留得更久。
+  </p>
+</header>
+
+<div class="stage">
+  <canvas id="gl" aria-label="大气散射天空渲染"></canvas>
+  <figure class="pane" id="pane-main">
+    <figcaption><b>主视图</b> · AgX · 曝光 <span id="cap-exp">0.90</span></figcaption>
+  </figure>
+  <div class="col">
+    <figure class="pane" id="pane-none"><figcaption><b>无映射</b> · clamp(0,1) · 日面区域</figcaption></figure>
+    <figure class="pane" id="pane-reinhard"><figcaption><b>Reinhard</b> · x/(1+x) · 日面区域</figcaption></figure>
+    <figure class="pane" id="pane-agx"><figcaption><b>AgX</b> · 对数分段 + 矩阵 · 日面区域</figcaption></figure>
+  </div>
+</div>
+
+<div class="under">
+  <div class="legend-block">
+    <div class="legend-bar" id="legend-bar"></div>
+    <div class="legend-labels">
+      <span>0.00–0.25</span>
+      <span>0.25–0.50</span>
+      <span>0.50–0.75</span>
+      <span>0.75–1.00</span>
+      <span>剪切 ≥1.00</span>
+    </div>
+    <p class="clip-note">
+      伪色按曝光后的线性亮度分档；任一通道越过 1.0 记为剪切。当前画面剪切面积
+      <b id="clip-pct">--</b>。
+    </p>
+  </div>
+  <div class="tools">
+    <button class="tool" id="btn-false" aria-pressed="false">伪色阶</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="ctrl">
+    <label for="sun">太阳高度角 <output id="sun-out">22.0°</output></label>
+    <input id="sun" type="range" min="0" max="55" step="0.5" value="22">
+  </div>
+  <div class="ctrl">
+    <label for="turb">浑浊度 <output id="turb-out">2.5</output></label>
+    <input id="turb" type="range" min="1" max="12" step="0.5" value="2.5">
+  </div>
+  <div class="ctrl">
+    <label for="exp">曝光 <output id="exp-out">0.26</output></label>
+    <input id="exp" type="range" min="0.1" max="2" step="0.05" value="0.26">
+  </div>
+  <div class="ctrl">
+    <label for="scat">散射强度 <output id="scat-out">1.00</output></label>
+    <input id="scat" type="range" min="0.3" max="2.2" step="0.05" value="1">
+  </div>
+  <div class="ctrl">
+    <label for="mie">Mie 系数 <output id="mie-out">1.00</output></label>
+    <input id="mie" type="range" min="0.1" max="2.5" step="0.05" value="1">
+  </div>
+  <p class="warn-line" id="warn" hidden>
+    当前浏览器没有 EXT_color_buffer_float，渲染目标退化为 8 位，超过 1.0 的亮度在进入映射前就被截断。
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('gl');
+  var stage = document.querySelector('.stage');
+  var gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false });
+  if (!gl) {
+    document.getElementById('pane-main').insertAdjacentHTML('beforeend',
+      '<figcaption style="top:0;bottom:auto">这个浏览器没有 WebGL2，示例无法渲染</figcaption>');
+    return;
+  }
+
+  var floatTarget = !!gl.getExtension('EXT_color_buffer_float');
+  if (!floatTarget) document.getElementById('warn').hidden = false;
+
+  var VERT = [
+    '#version 300 es',
+    'in vec2 aPos;',
+    'out vec2 vUv;',
+    'void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }'
+  ].join('\n');
+
+  var SKY = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 vUv;',
+    'out vec4 oColor;',
+    'uniform vec3 uSunDir;',
+    'uniform float uTurbidity;',
+    'uniform float uMie;',
+    'uniform float uScatter;',
+    'uniform float uAspect;',
+    'const float PI = 3.14159265358979;',
+    // 大气质量：平面平行近似 + 地平线弯曲修正
+    'float airmass(float cosZ){',
+    '  float y = clamp(cosZ, 0.0, 1.0);',
+    '  float zen = degrees(acos(max(y, 1e-4)));',
+    '  return 1.0 / (y + 0.15 * pow(max(93.885 - zen, 0.01), -1.253));',
+    '}',
+    'void main(){',
+    '  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);',
+    '  vec3 d = normalize(vec3(p.x * 1.8, p.y * 1.8 + 0.35, -1.0));',
+    '  float h  = d.y;',
+    '  float mu = dot(d, uSunDir);',
+    '  float amV = airmass(max(h, 0.0));',
+    '  float amS = airmass(max(uSunDir.y, 0.0));',
+    // 海平面散射系数：Rayleigh 近似按 1/λ^4，Mie 与浑浊度成正比
+    '  vec3 bR  = vec3(5.80, 13.50, 33.10) * 1e-3;',
+    '  vec3 bMs = vec3(3.5e-3 * uTurbidity * uMie) * vec3(1.0, 0.97, 0.92);',
+    '  vec3 Tv = exp(-(bR + bMs) * amV);',
+    '  vec3 Ts = exp(-(bR + bMs) * amS);',
+    '  float pR = (3.0 / (16.0 * PI)) * (1.0 + mu * mu);',
+    '  float g  = 0.76;',
+    '  float pM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));',
+    '  vec3 sunE = vec3(1.0, 0.95, 0.88) * 10.0;',
+    // 归一化用标量而不是逐通道，否则 1/λ^4 的蓝色会被分母抵消掉
+    '  float bAvg = (bR.r + bR.g + bR.b) * 0.3333 + bMs.r;',
+    '  vec3 L = sunE * Ts * (bR * pR + bMs * pM * 0.5) / bAvg * (1.0 - Tv) * uScatter;',
+    // 单次散射之外补一点环境项，否则背光半边是全黑
+    '  float day = smoothstep(-0.10, 0.28, uSunDir.y);',
+    '  L += vec3(0.022, 0.048, 0.098) * day * uScatter * (0.35 + 0.65 * smoothstep(0.0, 0.55, h));',
+    // 日面：角半径 0.4° 左右，亮度足够越过 1.0
+    '  L += sunE * Ts * smoothstep(0.99965, 0.99980, mu) * 1.5;',
+    // 地平线以下：海面雾与地面反照，避免下半屏出现纯黑
+    '  float below = smoothstep(0.02, -0.16, h);',
+    '  vec3 sea = L * 0.10 + vec3(0.003, 0.004, 0.006);',
+    '  sea += vec3(1.0, 0.62, 0.30) * pow(max(mu, 0.0), 12.0) * 0.25 * exp(h * 9.0);',
+    '  L = mix(L, sea, below);',
+    '  oColor = vec4(max(L, 0.0), 1.0);',
+    '}'
+  ].join('\n');
+
+  var DISPLAY = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 vUv;',
+    'out vec4 oColor;',
+    'uniform sampler2D uHdr;',
+    'uniform int uMode;',          // 0 clamp 1 reinhard 2 agx 3 伪色 4 图例 5 剪切掩码
+    'uniform float uExposure;',
+    'uniform vec4 uCrop;',
+    // 与原件 L4616-4617 相同的两组矩阵
+    'const mat3 REC2020_TO_SRGB = mat3(vec3(1.6605, -0.1246, -0.0182), vec3(-0.5876, 1.1329, -0.1006), vec3(-0.0728, -0.0083, 1.1187));',
+    'const mat3 SRGB_TO_REC2020 = mat3(vec3(0.6274, 0.0691, 0.0164), vec3(0.3293, 0.9195, 0.0880), vec3(0.0433, 0.0113, 0.8956));',
+    // 原件 L4618 的六次对比多项式
+    'vec3 agxContrast(vec3 x){',
+    '  vec3 x2 = x * x; vec3 x4 = x2 * x2;',
+    '  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;',
+    '}',
+    'vec3 agx(vec3 color){',
+    '  const mat3 inset = mat3(vec3(0.856627153315983, 0.137318972929847, 0.11189821299995), vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903), vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859));',
+    '  const mat3 outset = mat3(vec3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826), vec3(-0.11060664309660323, 1.157823702216272, -0.11060664309660294), vec3(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405));',
+    '  const float minEv = -12.47393;',
+    '  const float maxEv = 4.026069;',
+    '  color = max(color, 0.0);',
+    '  color = inset * (SRGB_TO_REC2020 * color);',
+    '  color = clamp((log2(max(color, 1e-10)) - minEv) / (maxEv - minEv), 0.0, 1.0);',
+    '  color = agxContrast(color);',
+    // 原件在这里先 pow(x, 2.2) 再于 L4711 做 toSRGB，等于编码两次；本条目只编码一次
+    '  return clamp(REC2020_TO_SRGB * color, 0.0, 1.0);',
+    '}',
+    'vec3 toSRGB(vec3 c){',
+    '  return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));',
+    '}',
+    'vec3 falseColor(vec3 c){',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '  if (max(max(c.r, c.g), c.b) >= 1.0) return vec3(1.0, 0.02, 0.85);',
+    '  if (l < 0.25) return vec3(0.10, 0.12, 0.45);',
+    '  if (l < 0.50) return vec3(0.05, 0.45, 0.55);',
+    '  if (l < 0.75) return vec3(0.25, 0.70, 0.35);',
+    '  return vec3(0.95, 0.85, 0.25);',
+    '}',
+    'void main(){',
+    '  if (uMode == 4) {',
+    '    float t = clamp(vUv.x, 0.0, 0.9999);',
+    '    int i = int(floor(t * 5.0));',
+    '    vec3 c = i == 0 ? vec3(0.10, 0.12, 0.45)',
+    '           : i == 1 ? vec3(0.05, 0.45, 0.55)',
+    '           : i == 2 ? vec3(0.25, 0.70, 0.35)',
+    '           : i == 3 ? vec3(0.95, 0.85, 0.25)',
+    '                    : vec3(1.0, 0.02, 0.85);',
+    '    c = mix(c, vec3(0.035, 0.04, 0.05), step(fract(t * 5.0), 0.012));',
+    '    oColor = vec4(c, 1.0);',
+    '    return;',
+    '  }',
+    '  vec2 uv = uCrop.xy + vUv * uCrop.zw;',
+    '  vec3 hdr = texture(uHdr, uv).rgb * uExposure;',
+    '  if (uMode == 5) {',
+    '    float m = max(max(hdr.r, hdr.g), hdr.b);',
+    '    oColor = vec4(vec3(step(1.0, m)), 1.0);',
+    '    return;',
+    '  }',
+    '  if (uMode == 3) { oColor = vec4(falseColor(hdr), 1.0); return; }',
+    '  vec3 c;',
+    // 原件在 AgX 之后还做了一次 toSRGB（L4711），这里保持同样的两次编码顺序
+    '  if (uMode == 2) c = toSRGB(agx(hdr));',
+    '  else if (uMode == 1) c = toSRGB(clamp(hdr / (1.0 + hdr), 0.0, 1.0));',
+    '  else c = toSRGB(clamp(hdr, 0.0, 1.0));',
+    // 8 位下天空渐变容易出现条带，加半个色阶的抖动
+    '  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);',
+    '  c += (n - 0.5) / 255.0;',
+    '  oColor = vec4(clamp(c, 0.0, 1.0), 1.0);',
+    '}'
+  ].join('\n');
+
+  function compile(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(s) || 'shader compile failed');
+    }
+    return s;
+  }
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(p) || 'link failed');
+    }
+    return p;
+  }
+
+  var skyProg = program(VERT, SKY);
+  var dispProg = program(VERT, DISPLAY);
+
+  var quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+  function bindQuad(prog) {
+    var loc = gl.getAttribLocation(prog, 'aPos');
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  var skyU = {
+    sun: gl.getUniformLocation(skyProg, 'uSunDir'),
+    turb: gl.getUniformLocation(skyProg, 'uTurbidity'),
+    mie: gl.getUniformLocation(skyProg, 'uMie'),
+    scat: gl.getUniformLocation(skyProg, 'uScatter'),
+    aspect: gl.getUniformLocation(skyProg, 'uAspect')
+  };
+  var dispU = {
+    hdr: gl.getUniformLocation(dispProg, 'uHdr'),
+    mode: gl.getUniformLocation(dispProg, 'uMode'),
+    exp: gl.getUniformLocation(dispProg, 'uExposure'),
+    crop: gl.getUniformLocation(dispProg, 'uCrop')
+  };
+
+  var hdr = { tex: null, fbo: null, w: 1, h: 1 };
+  var clipFbo = { fbo: null, tex: null, w: 64, h: 36 };
+  var clipBuf = new Uint8Array(clipFbo.w * clipFbo.h * 4);
+
+  function makeHdr(w, h) {
+    if (hdr.tex) gl.deleteTexture(hdr.tex);
+    if (hdr.fbo) gl.deleteFramebuffer(hdr.fbo);
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (floatTarget) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    var fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    hdr.tex = tex; hdr.fbo = fbo; hdr.w = w; hdr.h = h;
+  }
+
+  function makeClipFbo() {
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, clipFbo.w, clipFbo.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    var fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    clipFbo.tex = tex; clipFbo.fbo = fbo;
+  }
+
+  var state = { sun: 22, turb: 2.5, exposure: 0.26, scatter: 1, mie: 1, falseColor: location.hash === '#false' };
+  if (state.falseColor) document.getElementById('btn-false').setAttribute('aria-pressed', 'true');
+  var dpr = 1, cssW = 1, cssH = 1;
+  var pans = {};
+  var clipPct = 0;
+  var frame = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var r = stage.getBoundingClientRect();
+    cssW = r.width; cssH = r.height;
+    canvas.width = Math.max(1, Math.round(cssW * dpr));
+    canvas.height = Math.max(1, Math.round(cssH * dpr));
+    makeHdr(canvas.width, canvas.height);
+    pans = {
+      main: document.getElementById('pane-main').getBoundingClientRect(),
+      none: document.getElementById('pane-none').getBoundingClientRect(),
+      reinhard: document.getElementById('pane-reinhard').getBoundingClientRect(),
+      agx: document.getElementById('pane-agx').getBoundingClientRect(),
+      legend: document.getElementById('legend-bar').getBoundingClientRect(),
+      base: r
+    };
+  }
+
+  function viewportFor(rect) {
+    var x = Math.round((rect.left - pans.base.left) * dpr);
+    var y = Math.round(canvas.height - (rect.bottom - pans.base.top) * dpr);
+    var w = Math.round(rect.width * dpr);
+    var h = Math.round(rect.height * dpr);
+    return [x, y, Math.max(1, w), Math.max(1, h)];
+  }
+
+  // 以日面为中心的取样窗口；zoom 为 1 时铺满整帧
+  function cropFor(w, h, zoom) {
+    var dstA = w / Math.max(1, h);
+    var srcA = hdr.w / hdr.h;
+    var cw = 1 / zoom;
+    var ch = cw * srcA / dstA;
+    if (cw > 1) { ch *= 1 / cw; cw = 1; }
+    if (ch > 1) { cw *= 1 / ch; ch = 1; }
+    var s = sunDir(state.sun);
+    var px = s[0] / -s[2] / 1.8;
+    var py = (s[1] / -s[2] - 0.35) / 1.8;
+    var cu = 0.5 + px / srcA;
+    var cv = 0.5 + py;
+    var x = Math.min(1 - cw, Math.max(0, cu - cw / 2));
+    var y = Math.min(1 - ch, Math.max(0, cv - ch / 2));
+    return [x, y, cw, ch];
+  }
+
+  function sunDir(elevDeg) {
+    var e = elevDeg * Math.PI / 180;
+    var az = 0.30;
+    return [Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e)];
+  }
+
+  function drawSky() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.fbo);
+    gl.viewport(0, 0, hdr.w, hdr.h);
+    gl.useProgram(skyProg);
+    bindQuad(skyProg);
+    gl.uniform3fv(skyU.sun, new Float32Array(sunDir(state.sun)));
+    gl.uniform1f(skyU.turb, state.turb);
+    gl.uniform1f(skyU.mie, state.mie);
+    gl.uniform1f(skyU.scat, state.scatter);
+    gl.uniform1f(skyU.aspect, hdr.w / hdr.h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  function drawPane(name, rect, mode, zoom) {
+    var vp = viewportFor(rect);
+    gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+    gl.useProgram(dispProg);
+    bindQuad(dispProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, hdr.tex);
+    gl.uniform1i(dispU.hdr, 0);
+    gl.uniform1i(dispU.mode, mode);
+    gl.uniform1f(dispU.exp, state.exposure);
+    gl.uniform4fv(dispU.crop, new Float32Array(cropFor(vp[2], vp[3], zoom || 1)));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function measureClip() {
+    if (!clipFbo.fbo) makeClipFbo();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, clipFbo.fbo);
+    gl.viewport(0, 0, clipFbo.w, clipFbo.h);
+    gl.useProgram(dispProg);
+    bindQuad(dispProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, hdr.tex);
+    gl.uniform1i(dispU.hdr, 0);
+    gl.uniform1i(dispU.mode, 5);
+    gl.uniform1f(dispU.exp, state.exposure);
+    gl.uniform4fv(dispU.crop, new Float32Array([0, 0, 1, 1]));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.readPixels(0, 0, clipFbo.w, clipFbo.h, gl.RGBA, gl.UNSIGNED_BYTE, clipBuf);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    var hit = 0;
+    for (var i = 0; i < clipBuf.length; i += 4) if (clipBuf[i] > 127) hit++;
+    clipPct = hit / (clipFbo.w * clipFbo.h);
+    document.getElementById('clip-pct').textContent = (clipPct * 100).toFixed(1) + '%';
+  }
+
+  function render() {
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    drawSky();
+    drawPane('main', pans.main, state.falseColor ? 3 : 2, 1);
+    drawPane('none', pans.none, 0, 5.5);
+    drawPane('reinhard', pans.reinhard, 1, 5.5);
+    drawPane('agx', pans.agx, 2, 5.5);
+    drawPane('legend', pans.legend, 4, 1);
+
+    frame++;
+    if (frame % 15 === 0) measureClip();
+  }
+
+  function loop() {
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  var sunEl = document.getElementById('sun');
+  var turbEl = document.getElementById('turb');
+  var expEl = document.getElementById('exp');
+  var scatEl = document.getElementById('scat');
+  var mieEl = document.getElementById('mie');
+
+  function sync() {
+    state.sun = +sunEl.value;
+    state.turb = +turbEl.value;
+    state.exposure = +expEl.value;
+    state.scatter = +scatEl.value;
+    state.mie = +mieEl.value;
+    document.getElementById('sun-out').textContent = state.sun.toFixed(1) + '°';
+    document.getElementById('turb-out').textContent = state.turb.toFixed(1);
+    document.getElementById('exp-out').textContent = state.exposure.toFixed(2);
+    document.getElementById('scat-out').textContent = state.scatter.toFixed(2);
+    document.getElementById('mie-out').textContent = state.mie.toFixed(2);
+    document.getElementById('cap-exp').textContent = state.exposure.toFixed(2);
+  }
+
+  [sunEl, turbEl, expEl, scatEl, mieEl].forEach(function (el) {
+    el.addEventListener('input', sync);
+  });
+
+  var falseBtn = document.getElementById('btn-false');
+  falseBtn.addEventListener('click', function () {
+    state.falseColor = !state.falseColor;
+    falseBtn.setAttribute('aria-pressed', String(state.falseColor));
+  });
+
+  var rt;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(resize, 120);
+  });
+
+  sync();
+  resize();
+  loop();
+})();
+</script>
+</body>
+</html>

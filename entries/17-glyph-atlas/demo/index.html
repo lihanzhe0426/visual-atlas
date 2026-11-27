@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>字形图集与竖排写字 · Glyph Atlas</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-ink-navy.css">
+<style>
+/* ==========================================================================
+   17-glyph-atlas / demo
+   A 图集：S07 L4333-4334 的 _raster()，把每个字符画进格子、记 rect 与 uv；
+      L4330-4333 的实例化四边形按 uv 采样。这里用离屏 canvas + drawImage 重演。
+   B 竖排：S06 L117-135（vertical-rl + repeating-linear-gradient 乌丝栏）、
+      L208-223（@property --p + mask-image 写字）。
+   本条目只把两套机制摊开；07-deck-transition 里的图集是给整场 deck 用的。
+   ========================================================================== */
+
+@property --p {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font: 13px/1.65 var(--font-body);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 页头 ─────────────────────────────────────────────────────────────── */
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 20px 28px 10px;
+}
+.eyebrow {
+  margin: 0;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+h1 {
+  margin: 0;
+  font: 23px/1.2 var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}
+.lede { margin: 0; font-size: 12px; color: var(--ink-muted); }
+
+/* ── 布局 ─────────────────────────────────────────────────────────────── */
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 468px;
+  gap: 24px;
+  padding: 0 28px 22px;
+  height: calc(100vh - 82px);
+  min-height: 0;
+}
+.panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.panel + .panel {
+  border-left: 1px solid var(--rule);
+  padding-left: 22px;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-bottom: 8px;
+}
+.panel-head h2 {
+  margin: 0;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.panel-head span {
+  font: 10px/1.4 var(--font-mono);
+  color: var(--ink-faint);
+}
+
+/* ── A 工具条 ─────────────────────────────────────────────────────────── */
+.tools {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.field { display: block; min-width: 0; }
+.field span {
+  display: block;
+  margin-bottom: 2px;
+  font: 9px/1.3 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+.field b { color: var(--ink); font-weight: 400; }
+.field input[type="range"] {
+  display: block;
+  width: 118px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.field select {
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font: 10px/1 var(--font-mono);
+}
+.field select:focus-visible { outline: 1px solid var(--accent); }
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 7px 0;
+  font: 9px/1.5 var(--font-mono);
+  color: var(--ink-faint);
+}
+.stats b { color: var(--ink-muted); font-weight: 400; }
+.stats .warn { color: var(--warn); }
+
+/* ── A 视图 ───────────────────────────────────────────────────────────── */
+.views {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.viewbox {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--rule);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+.viewbox canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tag {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font: 8px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+.sheet-tabs {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  display: flex;
+  gap: 4px;
+}
+.sheet-tabs button {
+  appearance: none;
+  border: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--ink-muted);
+  font: 8px/1 var(--font-mono);
+  padding: 3px 5px;
+  cursor: pointer;
+}
+.sheet-tabs button.on { border-color: var(--accent); color: var(--accent-hot); }
+
+/* ── A 取样条 ─────────────────────────────────────────────────────────── */
+.sample {
+  margin-top: 10px;
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+.sample-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 5px;
+  font: 9px/1.4 var(--font-mono);
+  color: var(--ink-faint);
+}
+.sample-top b { color: var(--accent-hot); font-weight: 400; }
+.sample canvas {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border: 1px solid var(--rule);
+  background: var(--surface-raised);
+}
+.pickrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 7px;
+}
+.pickrow label {
+  font: 9px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.pickrow input[type="range"] {
+  flex: 1;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.pickrow output {
+  font: 10px/1 var(--font-mono);
+  color: var(--accent-hot);
+  min-width: 46px;
+  text-align: right;
+}
+.btn {
+  appearance: none;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  padding: 5px 10px;
+  font: 10px/1.2 var(--font-mono);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent-hot); }
+
+/* ── B 竖排 ───────────────────────────────────────────────────────────── */
+.paper {
+  flex: 1;
+  min-height: 240px;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: 18px 12px;
+  border: 1px solid var(--rule);
+  background:
+    radial-gradient(120% 90% at 80% 0%,
+      color-mix(in srgb, var(--surface-raised) 60%, transparent),
+      transparent 70%),
+    var(--surface);
+  overflow: hidden;
+}
+.sheet {
+  --col: 42px;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  gap: 0;
+  height: 100%;
+  padding: 12px 0;
+  border-left: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+  background-image:
+    repeating-linear-gradient(to left,
+      transparent 0 calc(var(--col) - 1px),
+      var(--rule) calc(var(--col) - 1px) var(--col));
+}
+.line,
+.title {
+  writing-mode: vertical-rl;
+  height: 100%;
+  margin: 0;
+  width: var(--col);
+  font-family: var(--font-display);
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+  -webkit-mask-image: linear-gradient(to bottom,
+    #000 calc(var(--p) - 16%), transparent var(--p));
+  mask-image: linear-gradient(to bottom,
+    #000 calc(var(--p) - 16%), transparent var(--p));
+  transition: --p 90ms linear;
+}
+.title {
+  font-size: calc(var(--col) * 1);
+  color: var(--accent);
+  letter-spacing: 0.02em;
+  height: auto;
+  align-self: flex-start;
+}
+.line { font-size: calc(var(--col) * 0.6); }
+
+.legend {
+  align-self: flex-start;
+  margin-top: 26px;
+  max-width: 132px;
+  margin-left: 14px;
+  font: 9px/1.7 var(--font-mono);
+  color: var(--ink-faint);
+}
+.legend p { margin: 0 0 8px; }
+.legend b { display: block; color: var(--ink-muted); font-weight: 400; }
+
+.wctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.wctl .field input[type="range"] { width: 104px; }
+.wctl .btn { margin-left: auto; }
+.note {
+  margin: 8px 0 0;
+  font: 9px/1.6 var(--font-mono);
+  color: var(--ink-faint);
+}
+
+@media (max-width: 1200px) {
+  body { overflow: auto; }
+  .wrap { grid-template-columns: 1fr; height: auto; }
+  .panel + .panel { border-left: 0; border-top: 1px solid var(--rule); padding: 14px 0 0; }
+  .views { grid-template-columns: 1fr; height: auto; }
+  .viewbox { height: 300px; }
+  .paper { height: 420px; flex: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line, .title { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="head">
+  <p class="eyebrow">17 / effect · S07 + S06</p>
+  <h1>字形图集与竖排写字</h1>
+  <p class="lede">左边把一段中英混排拆成格子与 UV，右边用 mask 把竖排文字写出来。</p>
+</header>
+
+<main class="wrap">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>A / 字形图集</h2>
+      <span>离屏 canvas · 每字一格 · 按 UV 取回</span>
+    </div>
+
+    <div class="tools">
+      <label class="field">
+        <span>格子 <b id="cellOut">44</b>px</span>
+        <input id="cell" type="range" min="28" max="64" step="2" value="44" aria-label="图集格子尺寸">
+      </label>
+      <label class="field">
+        <span>字号 <b id="fontOut">34</b>px</span>
+        <input id="font" type="range" min="18" max="60" step="2" value="34" aria-label="字号">
+      </label>
+      <label class="field">
+        <span>字体族</span>
+        <select id="family" aria-label="字体族">
+          <option value="sans">系统黑体</option>
+          <option value="serif">系统宋体</option>
+          <option value="mono">系统等宽</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>图集最大宽度</span>
+        <select id="maxw" aria-label="图集最大宽度">
+          <option value="256">256 px</option>
+          <option value="512" selected>512 px</option>
+          <option value="1024">1024 px</option>
+          <option value="2048">2048 px</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="views">
+      <div class="viewbox">
+        <canvas id="atlasView"></canvas>
+        <span class="tag">atlas · 格线 = cell 边界</span>
+        <div class="sheet-tabs" id="tabs"></div>
+      </div>
+      <div class="viewbox">
+        <canvas id="zoomView"></canvas>
+        <span class="tag">3×3 格 · 放大检视</span>
+      </div>
+    </div>
+
+    <div class="sample">
+      <div class="sample-top">
+        <span>按 UV 拼回一行：<b id="compose">已取样 28 / 28 字</b></span>
+        <span id="uvRead">u 0.00–0.09 · v 0.00–0.09</span>
+      </div>
+      <canvas id="runView"></canvas>
+      <div class="pickrow">
+        <label for="pick">取样进度</label>
+        <input id="pick" type="range" min="0" max="28" step="1" value="28" aria-label="取样进度">
+        <output id="pickOut">28 / 28</output>
+        <button class="btn" id="auto" type="button">自动取样</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>B / 竖排写字</h2>
+      <span>writing-mode + @property + mask-image</span>
+    </div>
+
+    <div class="paper">
+      <div class="sheet" id="sheet">
+        <p class="title" id="vtitle">写字</p>
+        <p class="line">写字先立骨，横平竖直不</p>
+        <p class="line">是目的，笔画之间的空白</p>
+        <p class="line">才是结构。一列写满，再</p>
+        <p class="line">起一列，从右往左读。</p>
+      </div>
+      <div class="legend">
+        <p><b>栅格</b>列宽同时喂给 mask 高度与 repeating-linear-gradient</p>
+        <p><b>mask</b>gradient 用 to bottom，对应竖排的书写方向</p>
+        <p><b>错开</b>每列晚 12% 起笔，读起来像换行</p>
+      </div>
+    </div>
+
+    <div class="wctl">
+      <label class="field">
+        <span>进度 <b id="progOut">58</b>%</span>
+        <input id="prog" type="range" min="0" max="100" step="1" value="58" aria-label="写字进度">
+      </label>
+      <label class="field">
+        <span>时长 <b id="durOut">2.4</b>s</span>
+        <input id="dur" type="range" min="900" max="4000" step="100" value="2400" aria-label="写字动画时长">
+      </label>
+      <label class="field">
+        <span>栏宽 <b id="colOut">42</b>px</span>
+        <input id="col" type="range" min="30" max="46" step="1" value="42" aria-label="竖排栅格宽度">
+      </label>
+      <button class="btn" id="replay" type="button">重播</button>
+    </div>
+    <p class="note">
+      --p 注册为 percentage 后才会插值；mask 从 0 推到 124% 时，字像被一笔一笔写出来。
+      关掉 --p 的注册，滑杆会瞬跳而不是过渡。
+    </p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var TEXT = "永字八法：侧勒努趯策掠啄磔 · Glyph atlas 把每个字排进格子，再按 UV 取回。";
+  var FAMILIES = {
+    sans: '"Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC", sans-serif',
+    serif: '"Songti SC", "SimSun", "Noto Serif CJK SC", serif',
+    mono: 'ui-monospace, "Cascadia Mono", "Consolas", monospace'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var css = getComputedStyle(document.documentElement);
+  var C = {
+    ink: css.getPropertyValue("--ink").trim() || "#e3dacb",
+    faint: css.getPropertyValue("--ink-faint").trim() || "#c7ccd6",
+    rule: css.getPropertyValue("--rule").trim() || "rgba(207,174,106,.26)",
+    accent: css.getPropertyValue("--accent").trim() || "#cfae6a",
+    sunken: css.getPropertyValue("--surface-sunken").trim() || "#121b39",
+    raised: css.getPropertyValue("--surface-raised").trim() || "#263870",
+    warn: css.getPropertyValue("--warn").trim() || "#a93226"
+  };
+
+  var atlasView = $("atlasView");
+  var zoomView = $("zoomView");
+  var runView = $("runView");
+  var tabs = $("tabs");
+
+  var state = {
+    cell: 44,
+    font: 34,
+    family: "sans",
+    maxw: 512,
+    pick: 999,
+    sheet: 0,
+    hover: -1
+  };
+
+  var atlas = null;
+  var view = { s: 1, ox: 0, oy: 0, w: 0, h: 0 };
+
+  function nextPOT(v) {
+    var p = 64;
+    while (p < v) p *= 2;
+    return p;
+  }
+
+  /* ── 建图集：两遍。先排格，再按每张的实际高度建 canvas ────────────── */
+  function build() {
+    var m = document.createElement("canvas").getContext("2d");
+    m.font = state.font + "px " + FAMILIES[state.family];
+    var met = m.measureText("国Hg");
+    var asc = met.fontBoundingBoxAscent || state.font * 0.88;
+    var desc = met.fontBoundingBoxDescent || state.font * 0.22;
+    var chars = Array.from(TEXT);
+    var cell = state.cell;
+    var W = state.maxw;
+    var pad = (cell - (asc + desc)) / 2;
+
+    var adv = chars.map(function (ch) { return m.measureText(ch).width; });
+
+    var sheets = [];
+    var cur = { items: [], usedH: 0 };
+    var x = 0, y = 0;
+    var items = [];
+
+    chars.forEach(function (ch, i) {
+      if (x + cell > W) { x = 0; y += cell; }
+      if (y + cell > W) {
+        sheets.push(cur);
+        cur = { items: [], usedH: 0 };
+        x = 0; y = 0;
+      }
+      var it = { ch: ch, i: i, x: x, y: y, adv: adv[i], sheet: sheets.length };
+      cur.items.push(it);
+      items.push(it);
+      cur.usedH = y + cell;
+      x += cell;
+    });
+    sheets.push(cur);
+
+    sheets.forEach(function (sh) {
+      sh.w = W;
+      sh.h = nextPOT(Math.max(sh.usedH, 64));
+      sh.canvas = document.createElement("canvas");
+      sh.canvas.width = sh.w;
+      sh.canvas.height = sh.h;
+      var g = sh.canvas.getContext("2d");
+      g.clearRect(0, 0, sh.w, sh.h);
+      g.fillStyle = "#ffffff";
+      g.textBaseline = "alphabetic";
+      g.font = state.font + "px " + FAMILIES[state.family];
+
+      sh.items.forEach(function (it) {
+        var gx = it.x + (cell - it.adv) / 2;
+        var gy = it.y + pad + asc;
+        g.save();
+        g.beginPath();
+        g.rect(it.x, it.y, cell, cell);
+        g.clip();
+        g.fillText(it.ch, gx, gy);
+        g.restore();
+        it.uv = [it.x / sh.w, it.y / sh.h, cell / sh.w, cell / sh.h];
+        it.sheetRef = sh;
+        it.col = Math.round(it.x / cell);
+        it.row = Math.round(it.y / cell);
+      });
+    });
+
+    var area = 0;
+    sheets.forEach(function (sh) { area += sh.w * sh.h; });
+
+    atlas = {
+      chars: chars,
+      items: items,
+      sheets: sheets,
+      cell: cell,
+      W: W,
+      area: area,
+      bytes: area * 4,
+      overflow: state.font > cell * 0.92,
+      asc: asc,
+      desc: desc
+    };
+
+    if (state.sheet >= sheets.length) state.sheet = 0;
+    if (state.pick > items.length) state.pick = items.length;
+    if (state.hover >= items.length) state.hover = -1;
+    $("pick").max = String(items.length);
+    $("pick").value = String(state.pick);
+  }
+
+  function fmtUV(v) { return v.toFixed(2); }
+
+  function currentItem() {
+    return atlas.items[Math.max(0, Math.min(atlas.items.length - 1, state.pick - 1))];
+  }
+
+  /* ── A1：图集预览，缩放到视图内，带格线与 UV 刻度 ──────────────────── */
+  function drawAtlas() {
+    var sh = atlas.sheets[state.sheet];
+    var dpr = window.devicePixelRatio || 1;
+    var cw = atlasView.clientWidth;
+    var ch = atlasView.clientHeight;
+    atlasView.width = Math.round(cw * dpr);
+    atlasView.height = Math.round(ch * dpr);
+    var g = atlasView.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = C.sunken;
+    g.fillRect(0, 0, cw, ch);
+
+    var padL = 30, padT = 20, padR = 12, padB = 12;
+    var s = Math.min((cw - padL - padR) / sh.w, (ch - padT - padB) / sh.h);
+    var ox = padL + (cw - padL - padR - sh.w * s) / 2;
+    var oy = padT + (ch - padT - padB - sh.h * s) / 2;
+    view = { s: s, ox: ox, oy: oy, w: sh.w, h: sh.h };
+
+    g.imageSmoothingEnabled = false;
+    g.drawImage(sh.canvas, ox, oy, sh.w * s, sh.h * s);
+
+    /* 格线 */
+    g.strokeStyle = "rgba(255,255,255,.17)";
+    g.lineWidth = 1;
+    g.beginPath();
+    for (var gx = 0; gx <= sh.w; gx += atlas.cell) {
+      g.moveTo(Math.round(ox + gx * s) + 0.5, oy);
+      g.lineTo(Math.round(ox + gx * s) + 0.5, oy + sh.h * s);
+    }
+    for (var gy = 0; gy <= sh.h; gy += atlas.cell) {
+      g.moveTo(ox, Math.round(oy + gy * s) + 0.5);
+      g.lineTo(ox + sh.w * s, Math.round(oy + gy * s) + 0.5);
+    }
+    g.stroke();
+
+    /* UV 轴刻度：每 4 格标一次 */
+    g.fillStyle = C.faint;
+    g.font = "8px ui-monospace, Consolas, monospace";
+    var step = Math.max(1, Math.round(4 * 44 / atlas.cell));
+    for (var i = 0; i <= sh.w / atlas.cell; i += step) {
+      g.fillText((i * atlas.cell / sh.w).toFixed(2), ox + i * atlas.cell * s - 5, padT - 7);
+    }
+    g.textAlign = "right";
+    for (var j = 0; j <= sh.h / atlas.cell; j += step) {
+      g.fillText((j * atlas.cell / sh.h).toFixed(2), padL - 6, oy + j * atlas.cell * s + 3);
+    }
+    g.textAlign = "left";
+
+    /* 当前格高亮 */
+    var it = currentItem();
+    if (it && it.sheet === state.sheet) {
+      g.strokeStyle = C.accent;
+      g.lineWidth = 1.5;
+      g.strokeRect(ox + it.x * s + 0.5, oy + it.y * s + 0.5, atlas.cell * s - 1, atlas.cell * s - 1);
+      g.fillStyle = C.accent;
+      g.font = "9px ui-monospace, Consolas, monospace";
+      g.fillText("u " + fmtUV(it.uv[0]) + "  v " + fmtUV(it.uv[1]),
+        ox + it.x * s, oy + it.y * s - 4);
+    }
+  }
+
+  /* ── A2：3×3 放大，逐格标 UV ───────────────────────────────────────── */
+  function drawZoom() {
+    var dpr = window.devicePixelRatio || 1;
+    var cw = zoomView.clientWidth;
+    var ch = zoomView.clientHeight;
+    zoomView.width = Math.round(cw * dpr);
+    zoomView.height = Math.round(ch * dpr);
+    var g = zoomView.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = C.sunken;
+    g.fillRect(0, 0, cw, ch);
+
+    var it = currentItem();
+    var sh = atlas.sheets[it.sheet];
+    var cell = atlas.cell;
+
+    var c0 = Math.max(0, Math.min(it.col - 1, Math.floor(sh.w / cell) - 3));
+    var r0 = Math.max(0, Math.min(it.row - 1, Math.floor(sh.h / cell) - 3));
+    var srcW = Math.min(3 * cell, sh.w - c0 * cell);
+    var srcH = Math.min(3 * cell, sh.h - r0 * cell);
+
+    var pad = 8;
+    var s = Math.min((cw - pad * 2) / srcW, (ch - pad * 2) / srcH);
+    var ox = (cw - srcW * s) / 2;
+    var oy = (ch - srcH * s) / 2;
+
+    g.imageSmoothingEnabled = false;
+    g.drawImage(sh.canvas, c0 * cell, r0 * cell, srcW, srcH,
+      ox, oy, srcW * s, srcH * s);
+
+    g.strokeStyle = "rgba(255,255,255,.12)";
+    g.lineWidth = 1;
+    for (var i = 0; i <= 3; i++) {
+      g.beginPath();
+      g.moveTo(ox + i * cell * s, oy);
+      g.lineTo(ox + i * cell * s, oy + srcH * s);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(ox, oy + i * cell * s);
+      g.lineTo(ox + srcW * s, oy + i * cell * s);
+      g.stroke();
+    }
+
+    /* 每格左上角标 UV */
+    g.font = "8px ui-monospace, Consolas, monospace";
+    for (var r = 0; r < Math.ceil(srcH / cell); r++) {
+      for (var c = 0; c < Math.ceil(srcW / cell); c++) {
+        var u = (c0 + c) * cell / sh.w;
+        var v = (r0 + r) * cell / sh.h;
+        g.fillStyle = "rgba(0,0,0,.45)";
+        g.fillRect(ox + c * cell * s + 2, oy + r * cell * s + 2, 52, 11);
+        g.fillStyle = C.faint;
+        g.fillText(u.toFixed(2) + "," + v.toFixed(2),
+          ox + c * cell * s + 4, oy + r * cell * s + 10);
+      }
+    }
+
+    g.strokeStyle = C.accent;
+    g.lineWidth = 2;
+    g.strokeRect(ox + (it.col - c0) * cell * s + 1, oy + (it.row - r0) * cell * s + 1,
+      cell * s - 2, cell * s - 2);
+  }
+
+  /* ── A3：按 UV 拼回一行，drawImage 的九参数就是 UV 采样的本体 ──────── */
+  function drawRun() {
+    var dpr = window.devicePixelRatio || 1;
+    var cw = runView.clientWidth;
+    var ch = runView.clientHeight;
+    runView.width = Math.round(cw * dpr);
+    runView.height = Math.round(ch * dpr);
+    var g = runView.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = C.raised;
+    g.fillRect(0, 0, cw, ch);
+
+    var n = state.pick;
+    var cell = atlas.cell;
+    var gap = 1;
+    var total = n * (cell + gap);
+    var s = Math.min(1, (cw - 16) / Math.max(total, 1));
+    var startX = (cw - total * s) / 2;
+    var top = (ch - cell * s) / 2;
+
+    for (var i = 0; i < n; i++) {
+      var it = atlas.items[i];
+      var dx = startX + i * (cell + gap) * s;
+      g.strokeStyle = "rgba(255,255,255,.10)";
+      g.strokeRect(dx + 0.5, top + 0.5, cell * s - 1, cell * s - 1);
+      g.imageSmoothingEnabled = true;
+      g.drawImage(it.sheetRef.canvas, it.x, it.y, cell, cell,
+        dx, top, cell * s, cell * s);
+    }
+
+    if (n > 0) {
+      g.strokeStyle = C.accent;
+      g.lineWidth = 1.5;
+      g.strokeRect(startX + (n - 1) * (cell + gap) * s + 0.5, top + 0.5,
+        cell * s - 1, cell * s - 1);
+    }
+
+    var it2 = currentItem();
+    $("compose").textContent = "已取样 " + n + " / " + atlas.items.length + " 字";
+    $("uvRead").textContent = "u " + fmtUV(it2.uv[0]) + "–" + fmtUV(it2.uv[0] + it2.uv[2]) +
+      " · v " + fmtUV(it2.uv[1]) + "–" + fmtUV(it2.uv[1] + it2.uv[3]);
+    $("pickOut").textContent = n + " / " + atlas.items.length;
+  }
+
+  function drawTabs() {
+    tabs.innerHTML = "";
+    if (atlas.sheets.length < 2) return;
+    atlas.sheets.forEach(function (sh, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "图集 " + (i + 1) + "/" + atlas.sheets.length;
+      b.className = i === state.sheet ? "on" : "";
+      b.addEventListener("click", function () {
+        state.sheet = i;
+        drawTabs();
+        drawAtlas();
+        drawZoom();
+      });
+      tabs.appendChild(b);
+    });
+  }
+
+  function stats() {
+    var sh = atlas.sheets[state.sheet];
+    var used = atlas.items.length;
+    var kb = Math.round(atlas.bytes / 1024);
+    var box = $("stats");
+    box.innerHTML =
+      "<span>字符 <b>" + used + "</b></span>" +
+      "<span>图集 <b>" + atlas.sheets.length + "</b> 张</span>" +
+      "<span>当前 <b>" + sh.w + "×" + sh.h + "</b> · 2 的幂</span>" +
+      "<span>总面积 <b>" + (atlas.area / 1000).toFixed(0) + "k</b> px</span>" +
+      "<span>RGBA <b>" + kb + " KB</b></span>" +
+      "<span>填满 <b>" + Math.round(used * atlas.cell * atlas.cell / atlas.area * 100) + "%</b></span>";
+    if (atlas.overflow) {
+      var w = document.createElement("span");
+      w.className = "warn";
+      w.textContent = "字号超过格子，字形被裁切";
+      box.appendChild(w);
+    }
+  }
+
+  function redrawAll() {
+    drawTabs();
+    drawAtlas();
+    drawZoom();
+    drawRun();
+    stats();
+  }
+
+  function rebuild() {
+    build();
+    redrawAll();
+  }
+
+  /* ── A 交互 ─────────────────────────────────────────────────────────── */
+  $("cell").addEventListener("input", function () {
+    state.cell = +this.value;
+    $("cellOut").textContent = state.cell;
+    rebuild();
+  });
+  $("font").addEventListener("input", function () {
+    state.font = +this.value;
+    $("fontOut").textContent = state.font;
+    rebuild();
+  });
+  $("family").addEventListener("change", function () {
+    state.family = this.value;
+    rebuild();
+  });
+  $("maxw").addEventListener("change", function () {
+    state.maxw = +this.value;
+    state.sheet = 0;
+    rebuild();
+  });
+  $("pick").addEventListener("input", function () {
+    state.pick = +this.value;
+    drawAtlas();
+    drawZoom();
+    drawRun();
+  });
+
+  atlasView.addEventListener("pointermove", function (e) {
+    var r = atlasView.getBoundingClientRect();
+    var x = e.clientX - r.left;
+    var y = e.clientY - r.top;
+    var sh = atlas.sheets[state.sheet];
+    var col = Math.floor((x - view.ox) / (atlas.cell * view.s));
+    var row = Math.floor((y - view.oy) / (atlas.cell * view.s));
+    if (col < 0 || row < 0 || x < view.ox || y < view.oy ||
+        col >= sh.w / atlas.cell || row >= sh.h / atlas.cell) {
+      if (state.hover !== -1) { state.hover = -1; drawAtlas(); }
+      return;
+    }
+    var hit = atlas.items.find(function (it) {
+      return it.sheet === state.sheet && it.col === col && it.row === row;
+    });
+    if (hit && state.hover !== hit.i) {
+      state.hover = hit.i;
+      state.pick = hit.i + 1;
+      $("pick").value = String(state.pick);
+      drawAtlas();
+      drawZoom();
+      drawRun();
+    }
+  });
+
+  /* 自动取样 */
+  var autoRaf = 0;
+  $("auto").addEventListener("click", function () {
+    if (autoRaf) { cancelAnimationFrame(autoRaf); autoRaf = 0; this.textContent = "自动取样"; return; }
+    var self = this;
+    self.textContent = "停止";
+    var t0 = performance.now();
+    state.pick = 0;
+    function tick(t) {
+      var k = Math.min(1, (t - t0) / 1300);
+      state.pick = Math.round(k * atlas.items.length);
+      $("pick").value = String(state.pick);
+      drawAtlas();
+      drawZoom();
+      drawRun();
+      if (k < 1) autoRaf = requestAnimationFrame(tick);
+      else { autoRaf = 0; self.textContent = "自动取样"; }
+    }
+    autoRaf = requestAnimationFrame(tick);
+  });
+
+  /* ── B 竖排写字 ─────────────────────────────────────────────────────── */
+  var sheet = $("sheet");
+  var lines = Array.prototype.slice.call(sheet.querySelectorAll(".line, .title"));
+  var STAGGER = 0.12;
+
+  function applyProgress(p) {
+    var span = 1 - STAGGER * (lines.length - 1);
+    lines.forEach(function (el, i) {
+      var t = (p - i * STAGGER) / span;
+      t = Math.max(0, Math.min(1, t));
+      el.style.setProperty("--p", (t * 124).toFixed(2) + "%");
+    });
+  }
+
+  var prog = $("prog");
+  prog.addEventListener("input", function () {
+    $("progOut").textContent = this.value;
+    applyProgress(+this.value / 100);
+  });
+
+  $("col").addEventListener("input", function () {
+    $("colOut").textContent = this.value;
+    sheet.style.setProperty("--col", this.value + "px");
+  });
+
+  $("dur").addEventListener("input", function () {
+    $("durOut").textContent = (this.value / 1000).toFixed(1);
+  });
+
+  var playRaf = 0;
+  $("replay").addEventListener("click", function () {
+    if (playRaf) cancelAnimationFrame(playRaf);
+    var dur = +$("dur").value;
+    var t0 = performance.now();
+    applyProgress(0);
+    prog.value = "0";
+    $("progOut").textContent = "0";
+    function tick(t) {
+      var k = Math.min(1, (t - t0) / dur);
+      applyProgress(k);
+      prog.value = String(Math.round(k * 100));
+      $("progOut").textContent = String(Math.round(k * 100));
+      if (k < 1) playRaf = requestAnimationFrame(tick);
+      else playRaf = 0;
+    }
+    playRaf = requestAnimationFrame(tick);
+  });
+
+  /* ── 启动 ───────────────────────────────────────────────────────────── */
+  rebuild();
+  applyProgress(+prog.value / 100);
+
+  var rAF = 0;
+  window.addEventListener("resize", function () {
+    cancelAnimationFrame(rAF);
+    rAF = requestAnimationFrame(redrawAll);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "id": "18-atmosphere",
+  "title": "大气散射天空与 AgX 色调映射",
+  "one_liner": "天空的亮度跨三个数量级，直接写进 0 到 1 的色值只剩一块硬边的白斑，日出与正午看起来一样。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "atmosphere-scattering",
+      "tone-mapping"
+    ],
+    "medium": [
+      "webgl2"
+    ],
+    "use_case": [
+      "沉浸式展陈",
+      "交互演示",
+      "对照说明"
+    ],
+    "visual_style": [
+      "atmospheric",
+      "dark"
+    ]
+  },
+  "when_to_use": [
+    "页面顶部需要一整块天空，而且希望它随太阳高度、浑浊度连续变化，而不是几张固定背景图",
+    "要把 HDR 渲染结果的映射选择讲清楚：为什么不用 Reinhard，ACES 与 AgX 差在哪",
+    "演示里有一个很亮的点光源（太阳、灯、爆点），需要它压出层次而不是糊成白块"
+  ],
+  "when_not_to_use": [
+    "只想要一张渐变背景：CSS 的 linear-gradient 更便宜，也不占一个 WebGL 上下文",
+    "目标设备没有 EXT_color_buffer_float：渲染目标退回 8 位后，超过 1.0 的亮度在进入映射前就被截断，比较失去意义",
+    "页面已经有多个 WebGL 上下文：再开一个会逼近浏览器上限，天空应当合并进主渲染器"
+  ],
+  "runtime": {
+    "integration": "needs-rewrite",
+    "external_deps": [],
+    "fonts": []
+  },
+  "size": {
+    "entry_kb": 575,
+    "runtime_kb": 26,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "medium",
+    "webgl_contexts": 1,
+    "device_floor": "支持 WebGL2 与 EXT_color_buffer_float 的浏览器；没有浮点渲染目标时只退化为 8 位，效果不完整"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S05",
+    "author": "待确认",
+    "note": "几猫国产3A大作 V1。取 SALTLINE_SKY（L4206–4294）的散射结构与 AgX（L4615–4633）的矩阵、对比多项式；着色器按单次散射模型重写，不是原件代码"
+  },
+  "params": [
+    {
+      "name": "太阳高度角",
+      "type": "number",
+      "default": 22,
+      "range": "0–55°",
+      "effect": "光程长度。低于 5° 时可见光被大气吃掉大半，地平线转橙红；高于 40° 太阳离开画面上沿，天顶变蓝变暗"
+    },
+    {
+      "name": "浑浊度",
+      "type": "number",
+      "default": 2.5,
+      "range": "1–12",
+      "effect": "Mie 散射系数。数值越大，太阳周围的白晕越宽、天空越灰；超过 8 时地平线变成一条奶白色雾带，蓝色几乎消失"
+    },
+    {
+      "name": "曝光",
+      "type": "number",
+      "default": 0.26,
+      "range": "0.1–2.0",
+      "effect": "进入映射前的整体增益。调高会让三种映射同时贴上 1.0，比较窗失去差异；调低能看清 AgX 在中间调抬得比另外两种多"
+    },
+    {
+      "name": "散射强度",
+      "type": "number",
+      "default": 1.0,
+      "range": "0.3–2.2",
+      "effect": "整体乘在单次散射与环境项上。低于 0.5 时天空发灰发暗，高于 1.6 时光晕吞掉整个画面"
+    },
+    {
+      "name": "Mie 系数",
+      "type": "number",
+      "default": 1.0,
+      "range": "0.1–2.5",
+      "effect": "前向散射的强弱。调高会让太阳周围出现一圈紧实的白环，远处天空几乎不受影响，是区分 Rayleigh 与 Mie 最直观的一个旋钮"
+    }
+  ],
+  "pitfalls": [
+    "散射积分步数太少会在天顶到地平线之间出现同心条带。本条目用解析光学质量代替步进积分，条带来自 8 位量化，必须在显示阶段加半个色阶的抖动，否则截图上一条条弧线很明显",
+    "AgX 的输入必须是线性光。把 sRGB 编码后的颜色直接送进 inset 矩阵，中灰会被抬两次，天空整体偏白偏青；先线性化再映射，暗部才留得住蓝色",
+    "天空亮度远超 1.0。不先渲进浮点目标、直接把结果写进 8 位画布，超过 1 的部分在映射之前就被截断，三种映射会得到同一张白图",
+    "归一化若按逐通道除以 (bR+bMs)，1/λ^4 的蓝色会被分母抵消，天空变成灰白。要用标量归一化，或改用完整的散射积分",
+    "headless Chrome 加 --disable-gpu 时 WebGL2 走 SwiftShader，本条目实测能出图；截到全黑时改用 --use-gl=angle --use-angle=swiftshader"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "天空是逐像素积分出来的连续渐变，PPTX 只能用多层渐变近似，色带与光晕无法还原",
+      "三个对比窗的差别依赖同一帧的 HDR 输入，拆成三张独立图片后说服力下降",
+      "滑杆改变的是整幅画面的颜色分布，没有可复用的静态版式"
+    ],
+    "fallback": "截三个太阳角度做三联图"
+  },
+  "variants": [
+    {
+      "name": "只留 AgX",
+      "note": "删掉三个对比窗与伪色，主视图独占画布。适合把天空当背景用，省两次全屏采样"
+    },
+    {
+      "name": "离线烘焙",
+      "note": "固定太阳角度与浑浊度，把 HDR 结果烘成一张 equirect 贴图，运行时只做映射。适合太阳不动的展陈页"
+    }
+  ],
+  "related": [
+    "19-quality-tiers",
+    "02-paper-wgsl"
+  ]
+}

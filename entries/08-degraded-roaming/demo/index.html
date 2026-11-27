@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>参道的两个版本 · 降级演示 08</title>
+<style>
+  /* 取值逐字抄自 tokens/slots.css 与 tokens/theme-ink-navy.css。
+     本页要求单文件，所以不 link 外部样式表；数值与那两份文件一致，不新增色值。
+     场景里的朱红取 --warn，苔绿取 --ok，灯火只用 --accent / --accent-hot。 */
+  :root{
+    --surface:#1b2850; --surface-sunken:#121b39; --surface-raised:#263870;
+    --ink:#e3dacb; --ink-muted:#9da6bd; --ink-faint:#c7ccd6;
+    --rule:rgba(207,174,106,.26);
+    --accent:#cfae6a; --accent-hot:#f0dca4; --on-accent:#121b39;
+    --warn:#c53a2c; --ok:#a3a98f;
+    --font-display:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
+    --font-body:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
+    --font-mono:ui-monospace,"Cascadia Mono","Consolas",monospace;
+    --track-caps:.2em;
+
+    /* 本页参数，滑块直接改这两个 */
+    --parallax:.55;
+    --fade:420ms;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--surface-sunken);color:var(--ink);
+    font-family:var(--font-body);-webkit-font-smoothing:antialiased;
+  }
+  .dg{
+    min-height:100%;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 344px;
+    grid-template-rows:auto minmax(0,1fr);
+  }
+
+  .bar{
+    grid-column:1 / -1;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;
+    padding:16px 28px 15px;border-bottom:1px solid var(--rule);background:var(--surface);
+  }
+  .bar h1{margin:0;font-family:var(--font-display);font-weight:500;font-size:19px;letter-spacing:.04em}
+  .bar .sub{margin:0;font-size:12px;color:var(--ink-muted);letter-spacing:.02em}
+  .bar .spacer{flex:1 1 auto}
+
+  .verdict{
+    text-align:right;line-height:1.4;min-width:250px;
+    border:1px solid var(--rule);padding:8px 12px 9px;background:var(--surface-sunken);
+  }
+  .verdict b{display:block;font-family:var(--font-mono);font-weight:600;font-size:12px;letter-spacing:.06em;color:var(--accent-hot)}
+  .verdict span{display:block;font-size:11px;color:var(--ink-muted);letter-spacing:.02em}
+  .verdict em{display:block;font-family:var(--font-mono);font-style:normal;font-size:10px;color:var(--ink-faint);margin-top:3px}
+
+  .stage{position:relative;overflow:hidden;isolation:isolate;background:var(--surface-sunken);min-height:420px}
+  .stage canvas,.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .flat{position:absolute;inset:0;pointer-events:none}
+  .flat .lyr{
+    transform:translate3d(calc(var(--px,0) * var(--d) * 1px),calc(var(--py,0) * var(--d) * 1px),0);
+    transition:transform 240ms cubic-bezier(.22,.61,.36,1);
+  }
+  .flat .prop{opacity:0;transition:opacity var(--fade) ease}
+  [data-step="0"] .flat .p-gate{opacity:1}
+  [data-step="1"] .flat .p-basin{opacity:1}
+  [data-step="2"] .flat .p-bell{opacity:1}
+  [data-step="3"] .flat .p-strip{opacity:.96}
+
+  .hud{position:absolute;left:28px;bottom:24px;z-index:5;pointer-events:none;max-width:min(430px,calc(100% - 56px))}
+  .hud .kicker{margin:0 0 6px;font-family:var(--font-mono);font-size:10px;letter-spacing:var(--track-caps);color:var(--accent)}
+  .hud .line{margin:0;font-family:var(--font-display);font-size:22px;letter-spacing:.06em;text-shadow:0 1px 12px rgba(18,27,57,.92)}
+  .hud .note{margin:7px 0 0;font-size:12px;color:var(--ink-faint);letter-spacing:.02em;text-shadow:0 1px 10px rgba(18,27,57,.95)}
+
+  .rail{border-left:1px solid var(--rule);background:var(--surface);padding:20px 22px 24px;display:flex;flex-direction:column;gap:20px;overflow:auto}
+  .rail h2{margin:0 0 10px;font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:var(--track-caps);color:var(--accent)}
+
+  .steps{list-style:none;margin:0;padding:0}
+  .steps li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:13px;color:var(--ink-muted)}
+  .steps li:first-child{border-top:1px solid var(--rule)}
+  .steps .n{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint)}
+  .steps .st{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--ink-faint)}
+  .steps li[data-on="current"]{color:var(--ink)}
+  .steps li[data-on="current"] .n{color:var(--accent-hot)}
+  .steps li[data-on="current"] .st{color:var(--accent)}
+  .steps li[data-on="done"] .st{color:var(--ok)}
+
+  button.primary{
+    width:100%;appearance:none;cursor:pointer;border:1px solid var(--accent);
+    background:var(--accent);color:var(--on-accent);font-family:var(--font-display);
+    font-size:15px;letter-spacing:.12em;padding:12px 10px;border-radius:0;
+    transition:background var(--fade) ease,color var(--fade) ease,border-color var(--fade) ease;
+  }
+  button.primary:hover:not(:disabled){background:var(--accent-hot);border-color:var(--accent-hot)}
+  button.primary:disabled{cursor:default;background:transparent;border-color:var(--rule);color:var(--ink-faint)}
+  button.primary:focus-visible{outline:2px solid var(--accent-hot);outline-offset:2px}
+  .act .foot{margin:8px 0 0;font-size:11px;color:var(--ink-muted);letter-spacing:.02em;min-height:32px}
+
+  .knobs{display:flex;flex-direction:column;gap:13px}
+  .knob{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center}
+  .knob label{font-size:12px;color:var(--ink-muted)}
+  .knob output{font-family:var(--font-mono);font-size:11px;color:var(--ink)}
+  .knob input[type=range]{grid-column:1 / -1;width:100%;height:18px;accent-color:var(--accent);background:transparent}
+  .knob select{
+    grid-column:1 / -1;width:100%;appearance:none;border:1px solid var(--rule);
+    background:var(--surface-sunken);color:var(--ink);font-family:var(--font-mono);
+    font-size:11px;padding:7px 8px;border-radius:0;
+  }
+  .knob select:focus-visible{outline:2px solid var(--accent-hot);outline-offset:1px}
+
+  .ledger{margin:0;font-size:11px;line-height:1.75;color:var(--ink-muted);border-top:1px solid var(--rule);padding-top:13px}
+  .ledger b{color:var(--ink-faint);font-weight:400}
+  .ledger code{font-family:var(--font-mono);font-size:10px;color:var(--ink);word-break:break-word}
+
+  .src{margin:auto 0 0;padding-top:13px;border-top:1px solid var(--rule);font-size:10px;line-height:1.7;color:var(--ink-faint);letter-spacing:.02em}
+
+  @media (max-width:900px){
+    .dg{grid-template-columns:1fr;grid-template-rows:auto minmax(380px,54svh) auto}
+    .rail{border-left:0;border-top:1px solid var(--rule)}
+    .stage{min-height:380px}
+    .hud{left:18px;bottom:16px}
+    .hud .line{font-size:18px}
+    .verdict{min-width:0}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    /* 原页同样有这一条：它关得掉 CSS 过渡，关不掉 canvas 里的 rAF。
+       本页在脚本里再判一次，粒子与缓动才停得下来。 */
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+
+<main class="dg" id="dg" data-step="0" data-render="3d">
+
+  <header class="bar">
+    <h1>参道的两个版本</h1>
+    <p class="sub">同一段参拜流程，两种画法。开关只换渲染，不换内容。</p>
+    <span class="spacer"></span>
+    <div class="verdict" role="status" aria-live="polite">
+      <b id="v-mode">3D · Canvas2D</b>
+      <span id="v-why">判定：webgl2 返回上下文</span>
+      <em id="v-loop">帧循环：运行</em>
+    </div>
+  </header>
+
+  <section class="stage" id="stage" aria-label="参道场景">
+    <canvas id="cv" aria-hidden="true"></canvas>
+
+    <div class="flat" id="flat" aria-hidden="true">
+      <svg viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#121b39"/>
+            <stop offset=".58" stop-color="#1b2850"/>
+            <stop offset="1" stop-color="#263870"/>
+          </linearGradient>
+          <radialGradient id="halo" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#cfae6a" stop-opacity=".16"/>
+            <stop offset="1" stop-color="#cfae6a" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="leak" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f0dca4" stop-opacity="0"/>
+            <stop offset="1" stop-color="#f0dca4" stop-opacity=".5"/>
+          </linearGradient>
+          <radialGradient id="lamp" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#f0dca4" stop-opacity=".5"/>
+            <stop offset="1" stop-color="#f0dca4" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <rect class="lyr" style="--d:.02" x="-60" y="-40" width="1320" height="840" fill="url(#sky)"/>
+
+        <g class="lyr" style="--d:.04">
+          <circle cx="898" cy="132" r="26" fill="#f0dca4" opacity=".14"/>
+          <circle cx="898" cy="132" r="13" fill="#f0dca4" opacity=".2"/>
+        </g>
+
+        <g class="lyr" style="--d:.05" fill="#e3dacb">
+          <circle cx="164" cy="96" r="1.5" opacity=".5"/><circle cx="268" cy="52" r="1.1" opacity=".34"/>
+          <circle cx="392" cy="118" r="1.2" opacity=".42"/><circle cx="514" cy="64" r="1" opacity=".3"/>
+          <circle cx="648" cy="104" r="1.4" opacity=".38"/><circle cx="742" cy="46" r="1.2" opacity=".32"/>
+          <circle cx="972" cy="88" r="1.3" opacity=".44"/><circle cx="1062" cy="148" r="1" opacity=".28"/>
+        </g>
+
+        <path class="lyr" style="--d:.10" d="M-60 402 L120 336 L232 372 L360 318 L470 368 L600 330 L742 374 L880 326 L1010 370 L1120 340 L1260 396 L1260 470 L-60 470 Z"
+              fill="#263870" opacity=".8"/>
+        <path class="lyr" style="--d:.14" d="M-60 424 L96 388 L214 412 L344 380 L452 414 L586 386 L716 418 L860 382 L988 412 L1108 386 L1260 424 L1260 500 L-60 500 Z"
+              fill="#121b39" opacity=".88"/>
+
+        <path class="lyr" style="--d:.18" d="M-40 760 L-40 330 L40 250 L120 330 L120 760 Z M96 760 L96 360 L168 286 L240 360 L240 760 Z
+                                  M1104 760 L1104 320 L1180 244 L1256 320 L1256 760 Z M980 760 L980 372 L1050 300 L1120 372 L1120 760 Z"
+              fill="#121b39" opacity=".5"/>
+
+        <g class="lyr" style="--d:.24" opacity=".9">
+          <ellipse cx="600" cy="404" rx="300" ry="230" fill="url(#halo)"/>
+        </g>
+
+        <g class="lyr" style="--d:.20">
+          <rect x="-60" y="512" width="1320" height="290" fill="#121b39" opacity=".62"/>
+          <ellipse cx="430" cy="640" rx="260" ry="70" fill="#a3a98f" opacity=".08"/>
+          <ellipse cx="790" cy="660" rx="280" ry="76" fill="#a3a98f" opacity=".08"/>
+        </g>
+
+        <g class="lyr" style="--d:.30">
+          <path d="M486 414 L714 414 L700 344 L500 344 Z" fill="#263870"/>
+          <path d="M486 414 L714 414 L682 404 L518 404 Z" fill="#121b39"/>
+          <rect x="512" y="418" width="176" height="76" fill="#263870"/>
+          <rect x="536" y="436" width="42" height="40" fill="#cfae6a" opacity=".5"/>
+          <rect x="580" y="436" width="42" height="40" fill="#cfae6a" opacity=".66"/>
+          <rect x="624" y="436" width="42" height="40" fill="#cfae6a" opacity=".5"/>
+          <rect x="512" y="418" width="176" height="76" fill="none" stroke="rgba(207,174,106,.26)" stroke-width="1.2"/>
+        </g>
+
+        <g class="lyr" style="--d:.26">
+          <path d="M556 760 L644 760 L620 404 L580 404 Z" fill="#263870" opacity=".9"/>
+          <path d="M556 760 L644 760 L620 404 L580 404 Z" fill="none" stroke="rgba(207,174,106,.26)" stroke-width="1.4"/>
+          <g stroke="rgba(207,174,106,.26)" stroke-width="1.2" fill="none">
+            <path d="M589 430 H611 M586 470 H614 M582 520 H618 M577 580 H623 M571 650 H629 M561 710 H639"/>
+          </g>
+        </g>
+
+        <g class="prop p-gate">
+          <rect x="530" y="230" width="140" height="318" fill="#121b39"/>
+          <g stroke="rgba(207,174,106,.16)" stroke-width="1">
+            <path d="M550 230 V548 M570 230 V548 M590 230 V548 M610 230 V548 M630 230 V548 M650 230 V548"/>
+          </g>
+          <g stroke="rgba(207,174,106,.26)" stroke-width="2">
+            <path d="M530 230 V548 M670 230 V548"/>
+          </g>
+          <g stroke="rgba(207,174,106,.26)" stroke-width="1.2">
+            <path d="M530 276 H670 M530 498 H670 M600 230 V548"/>
+          </g>
+          <rect x="530" y="518" width="140" height="30" fill="url(#leak)"/>
+          <circle cx="588" cy="380" r="3" fill="#cfae6a"/>
+          <circle cx="612" cy="380" r="3" fill="#cfae6a"/>
+        </g>
+
+        <g class="lyr" style="--d:.36">
+          <path d="M452 176 L748 176 L748 196 L452 196 Z" fill="#c53a2c"/>
+          <path d="M452 176 Q444 164 432 167 Q452 186 452 196 Z" fill="#c53a2c"/>
+          <path d="M748 176 Q756 164 768 167 Q748 186 748 196 Z" fill="#c53a2c"/>
+          <rect x="470" y="214" width="260" height="15" fill="#c53a2c"/>
+          <rect x="500" y="196" width="30" height="366" fill="#c53a2c"/>
+          <rect x="670" y="196" width="30" height="366" fill="#c53a2c"/>
+          <rect x="468" y="548" width="94" height="16" fill="#263870"/>
+          <rect x="638" y="548" width="94" height="16" fill="#263870"/>
+          <rect x="552" y="178" width="96" height="42" fill="#121b39"/>
+          <rect x="552" y="178" width="96" height="42" fill="none" stroke="#cfae6a" stroke-width="1.4"/>
+          <text x="600" y="205" text-anchor="middle" font-family="ui-monospace,Consolas,monospace"
+                font-size="16" letter-spacing="2" fill="#cfae6a">YOKAI</text>
+        </g>
+
+        <g class="lyr" style="--d:.32">
+          <circle cx="404" cy="486" r="52" fill="url(#lamp)"/>
+          <circle cx="796" cy="486" r="52" fill="url(#lamp)"/>
+          <rect x="396" y="470" width="16" height="30" fill="#263870"/>
+          <rect x="392" y="500" width="24" height="56" fill="#1b2850"/>
+          <rect x="399" y="478" width="10" height="14" fill="#f0dca4" opacity=".8"/>
+          <rect x="788" y="470" width="16" height="30" fill="#263870"/>
+          <rect x="784" y="500" width="24" height="56" fill="#1b2850"/>
+          <rect x="791" y="478" width="10" height="14" fill="#f0dca4" opacity=".8"/>
+        </g>
+
+        <g class="prop p-basin">
+          <rect x="520" y="588" width="160" height="54" fill="#263870"/>
+          <rect x="520" y="588" width="160" height="54" fill="none" stroke="rgba(207,174,106,.26)" stroke-width="1.2"/>
+          <ellipse cx="600" cy="594" rx="64" ry="15" fill="#121b39"/>
+          <ellipse cx="600" cy="594" rx="64" ry="15" fill="none" stroke="#cfae6a" stroke-width="1.2" opacity=".6"/>
+          <ellipse cx="600" cy="594" rx="38" ry="8" fill="none" stroke="#cfae6a" stroke-width="1" opacity=".38"/>
+          <path d="M690 520 L664 578" stroke="#263870" stroke-width="5"/>
+          <path d="M690 520 q16 -12 26 -14 q-4 14 -12 20" fill="none" stroke="#cfae6a" stroke-width="1.4"/>
+        </g>
+
+        <g class="prop p-bell">
+          <path d="M600 196 V282" stroke="#e3dacb" stroke-width="2" opacity=".7"/>
+          <circle cx="600" cy="300" r="18" fill="none" stroke="#cfae6a" stroke-width="2"/>
+          <circle cx="600" cy="300" r="5" fill="#f0dca4" opacity=".8"/>
+        </g>
+
+        <g class="prop p-strip">
+          <rect x="568" y="150" width="64" height="250" fill="#e3dacb" opacity=".96"/>
+          <rect x="568" y="150" width="64" height="250" fill="none" stroke="#cfae6a" stroke-width="1.4"/>
+          <g stroke="#1b2850" stroke-width="1.6" opacity=".5">
+            <path d="M582 196 H618 M582 216 H618 M582 236 H606 M582 256 H618 M582 276 H612 M582 296 H618"/>
+          </g>
+          <rect x="600" y="352" width="18" height="18" fill="#c53a2c" opacity=".8"/>
+          <text x="609" y="366" text-anchor="middle" font-size="11" fill="#e3dacb">签</text>
+        </g>
+
+        <g class="lyr" style="--d:.55" fill="#121b39">
+          <path d="M-40 760 L-40 300 L66 196 L150 300 L150 760 Z"/>
+          <path d="M1120 760 L1120 286 L1224 180 L1290 286 L1290 760 Z"/>
+        </g>
+        <g class="lyr" style="--d:.7" fill="#1b2850" opacity=".92">
+          <path d="M-40 760 L-40 470 L60 400 L160 470 L160 760 Z"/>
+          <path d="M1080 760 L1080 452 L1180 386 L1290 452 L1290 760 Z"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="hud">
+      <p class="kicker" id="hud-kicker">第 1 步 · 进入</p>
+      <p class="line" id="hud-line">鸟居前</p>
+      <p class="note" id="hud-note">门是关着的，石道通向拜殿。</p>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <section>
+      <h2>仪式状态机</h2>
+      <ol class="steps" id="steps">
+        <li data-i="0" data-on="current"><span class="n">01</span><span>进入</span><span class="st">当前</span></li>
+        <li data-i="1" data-on="todo"><span class="n">02</span><span>净手</span><span class="st">待办</span></li>
+        <li data-i="2" data-on="todo"><span class="n">03</span><span>参拜</span><span class="st">待办</span></li>
+        <li data-i="3" data-on="todo"><span class="n">04</span><span>结果</span><span class="st">待办</span></li>
+      </ol>
+      <div class="act" style="margin-top:14px">
+        <button class="primary" id="act" type="button">推开鸟居</button>
+        <p class="foot" id="foot">此步只开一个动作；转场期间按钮保持禁用。</p>
+      </div>
+    </section>
+
+    <section class="knobs">
+      <h2>参数</h2>
+
+      <div class="knob">
+        <label for="k-basis">降级判定依据</label>
+        <output id="o-basis">WebGL2</output>
+        <select id="k-basis">
+          <option value="webgl2" selected>WebGL2 上下文</option>
+          <option value="cores">hardwareConcurrency</option>
+          <option value="memory">deviceMemory</option>
+        </select>
+      </div>
+
+      <div class="knob">
+        <label for="k-force">版本</label>
+        <output id="o-force">自动</output>
+        <select id="k-force">
+          <option value="auto" selected>自动判定</option>
+          <option value="3d">强制 3D</option>
+          <option value="flat">强制静态</option>
+        </select>
+      </div>
+
+      <div class="knob">
+        <label for="k-par">视差强度</label>
+        <output id="o-par">0.55</output>
+        <input id="k-par" type="range" min="0" max="1.2" step="0.05" value="0.55">
+      </div>
+
+      <div class="knob">
+        <label for="k-embers">粒子数</label>
+        <output id="o-embers">90</output>
+        <input id="k-embers" type="range" min="0" max="240" step="10" value="90">
+      </div>
+
+      <div class="knob">
+        <label for="k-step">状态机步长</label>
+        <output id="o-step">620 ms</output>
+        <input id="k-step" type="range" min="200" max="1600" step="20" value="620">
+      </div>
+
+      <div class="knob">
+        <label for="k-fade">过渡时长</label>
+        <output id="o-fade">420 ms</output>
+        <input id="k-fade" type="range" min="120" max="1200" step="20" value="420">
+      </div>
+    </section>
+
+    <p class="ledger">
+      <b>当前判定</b><br>
+      <code id="l-basis">webgl2 ： 有上下文</code><br>
+      <b>此刻每帧画的东西</b><br>
+      <code id="l-work">清屏、天空、杉林、鸟居、石道、粒子</code>
+    </p>
+
+    <p class="src">
+      视觉来源：visual-atlas/08-degraded-roaming<br>
+      参数只改本页。原站不做能力探测，只做失败回退。
+    </p>
+  </aside>
+</main>
+
+<noscript>
+  <p style="padding:20px;font-size:13px">本页需要启用 JavaScript：切换版本与推进仪式都由脚本完成。</p>
+</noscript>
+
+<script>
+(function(){
+  "use strict";
+
+  var root   = document.documentElement;
+  var dg     = document.getElementById("dg");
+  var stage  = document.getElementById("stage");
+  var cv     = document.getElementById("cv");
+  var flat   = document.getElementById("flat");
+  var ctx    = cv.getContext("2d");
+
+  var elMode = document.getElementById("v-mode");
+  var elWhy  = document.getElementById("v-why");
+  var elLoop = document.getElementById("v-loop");
+  var elKick = document.getElementById("hud-kicker");
+  var elLine = document.getElementById("hud-line");
+  var elNote = document.getElementById("hud-note");
+  var elAct  = document.getElementById("act");
+  var elFoot = document.getElementById("foot");
+  var elBasis= document.getElementById("l-basis");
+  var elWork = document.getElementById("l-work");
+  var stepsEl= document.getElementById("steps");
+
+  var RM = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  var STEPS = [
+    { name:"进入", place:"鸟居前", action:"推开鸟居",
+      note:"门是关着的，石道通向拜殿。",
+      work:"清屏、天空、杉林、鸟居、关着的门、粒子" },
+    { name:"净手", place:"手水舍", action:"舀水净手",
+      note:"一勺水，先冲左手，再冲右手。",
+      work:"清屏、天空、杉林、鸟居、水钵、涟漪、粒子" },
+    { name:"参拜", place:"拜殿前", action:"摇铃",
+      note:"铃响过再合掌，动作之间不并发。",
+      work:"清屏、天空、杉林、鸟居、铃绳摆动、粒子" },
+    { name:"结果", place:"签", action:"再走一遍",
+      note:"签从檐下落到手心，流程回到门口。",
+      work:"清屏、天空、杉林、鸟居、纸签下落、粒子" }
+  ];
+
+  var S = {
+    step: 0, busy: false,
+    basis: "webgl2", force: "auto", render: "3d",
+    parallax: 0.55, embers: 90, stepMs: 620, fadeMs: 420
+  };
+
+  /* ---------- 判定 ---------- */
+  function probe(basis){
+    if (basis === "webgl2"){
+      var c = document.createElement("canvas");
+      var gl = null;
+      try { gl = c.getContext("webgl2"); } catch(e){ gl = null; }
+      if (!gl) return { ok:false, why:"webgl2 返回 null", code:"webgl2 ： null" };
+      var lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();      /* 探完立刻释放，不留常驻上下文 */
+      return { ok:true, why:"webgl2 返回上下文", code:"webgl2 ： 有上下文" };
+    }
+    if (basis === "cores"){
+      var n = navigator.hardwareConcurrency || 0;
+      if (!n) return { ok:true, why:"hardwareConcurrency 不可用，按可通过处理", code:"cores ： 未知" };
+      return { ok: n >= 4, why:"hardwareConcurrency = " + n, code:"cores ： " + n };
+    }
+    var m = navigator.deviceMemory || 0;
+    if (!m) return { ok:true, why:"deviceMemory 不可用，按可通过处理", code:"memory ： 未知" };
+    return { ok: m >= 4, why:"deviceMemory = " + m + " GB", code:"memory ： " + m + " GB" };
+  }
+
+  /* ---------- 版本 ---------- */
+  var rafId = 0;
+
+  function applyMode(){
+    var p = probe(S.basis);
+    var use3d;
+    if (S.force === "3d")        use3d = true;
+    else if (S.force === "flat") use3d = false;
+    else                         use3d = p.ok;
+
+    S.render = use3d ? "3d" : "flat";
+    dg.setAttribute("data-render", S.render);
+    cv.style.display   = use3d ? "block" : "none";
+    flat.style.display = use3d ? "none" : "block";
+
+    elMode.textContent = use3d ? "3D · Canvas2D" : "静态 · DOM 分层";
+    var rmNote = RM.matches ? "；系统要求减少动态，粒子与缓动已停" : "";
+    if (S.force === "3d")        elWhy.textContent = "判定：手动锁定 3D（" + p.why + "）" + rmNote;
+    else if (S.force === "flat") elWhy.textContent = "判定：手动锁定静态（" + p.why + "）" + rmNote;
+    else                         elWhy.textContent = "判定：" + p.why + rmNote;
+
+    elBasis.textContent = p.code + (S.force === "auto" ? "" : "（不影响当前版本）");
+
+    if (use3d) startLoop(); else stopLoop();
+    elLoop.textContent = use3d ? "帧循环：运行" : "帧循环：已停止";
+    elWork.textContent = use3d ? STEPS[S.step].work : "无每帧绘制，只剩 CSS 过渡";
+  }
+
+  function stopLoop(){
+    if (rafId){ cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
+  /* ---------- 状态机 ---------- */
+  function renderSteps(){
+    var items = stepsEl.children;
+    for (var i = 0; i < items.length; i++){
+      var on = i < S.step ? "done" : (i === S.step ? "current" : "todo");
+      items[i].setAttribute("data-on", on);
+      items[i].lastChild.textContent = on === "done" ? "已过" : (on === "current" ? "当前" : "待办");
+    }
+    var st = STEPS[S.step];
+    elKick.textContent = "第 " + (S.step + 1) + " 步 · " + st.name;
+    elLine.textContent = st.place;
+    elNote.textContent = st.note;
+    elAct.textContent  = st.action;
+    elWork.textContent = S.render === "3d" ? st.work : "无每帧绘制，只剩 CSS 过渡";
+    elFoot.textContent = S.busy
+      ? "转场中，全部输入已锁定。"
+      : (S.step === 3 ? "本步只开一个动作：回到门口。" : "此步只开一个动作；转场期间按钮保持禁用。");
+    elAct.disabled = S.busy;
+
+    camTarget = S.step;
+    if (S.render === "flat") dg.setAttribute("data-step", String(S.step));
+  }
+
+  elAct.addEventListener("click", function(){
+    if (S.busy) return;                    /* 双击不叠加 */
+    S.busy = true;
+    S.step = (S.step + 1) % 4;
+    dg.setAttribute("data-step", String(S.step));
+    renderSteps();
+    window.setTimeout(function(){
+      S.busy = false;
+      renderSteps();
+    }, RM.matches ? 80 : S.stepMs);
+  });
+
+  /* ---------- 画布 ---------- */
+  var dpr = 1, CW = 0, CH = 0;
+  var px = 0, py = 0, tx = 0, ty = 0;
+  var camNow = 0, camTarget = 0, lastT = 0;
+
+  function rnd(seed){
+    var s = seed >>> 0;
+    return function(){ s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  var COL = null;
+  function palette(){
+    if (COL) return COL;
+    var cs = getComputedStyle(root);
+    var g = function(n){ return cs.getPropertyValue(n).trim(); };
+    COL = {
+      surface:g("--surface"), sunken:g("--surface-sunken"), raised:g("--surface-raised"),
+      ink:g("--ink"), muted:g("--ink-muted"), faint:g("--ink-faint"),
+      accent:g("--accent"), hot:g("--accent-hot"), warn:g("--warn"), rule:g("--rule")
+    };
+    return COL;
+  }
+
+  var stars = (function(){
+    var r = rnd(20261127), out = [];
+    for (var i = 0; i < 46; i++) out.push({ x:r()*1200, y:r()*330, r:.6 + r()*1.1, p:r()*6.28 });
+    return out;
+  })();
+
+  var embers = (function(){
+    var r = rnd(7193), out = [];
+    for (var i = 0; i < 240; i++){
+      out.push({ x:120 + r()*960, y:r()*760, v:.12 + r()*.4, s:.8 + r()*1.8, ph:r()*6.28, sw:.3 + r()*.9 });
+    }
+    return out;
+  })();
+
+  function resize(){
+    var box = stage.getBoundingClientRect();
+    CW = Math.max(1, Math.round(box.width));
+    CH = Math.max(1, Math.round(box.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    cv.width  = Math.round(CW * dpr);
+    cv.height = Math.round(CH * dpr);
+    cv.style.width  = CW + "px";
+    cv.style.height = CH + "px";
+  }
+
+  function ease(t){ return 1 - Math.pow(1 - t, 3); }
+  function near(step, cam){ return Math.max(0, 1 - Math.abs(cam - step)); }
+
+  function draw(now){
+    if (!lastT) lastT = now;
+    var dt = Math.min(48, now - lastT) / 1000;
+    lastT = now;
+
+    var ptx = RM.matches ? 0 : tx, pty = RM.matches ? 0 : ty;
+    px += (ptx - px) * Math.min(1, dt * 9);
+    py += (pty - py) * Math.min(1, dt * 9);
+    camNow += (camTarget - camNow) * Math.min(1, dt * (1000 / Math.max(140, S.fadeMs)));
+
+    var c = palette();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, CW, CH);
+
+    var sc = Math.max(CW / 1200, CH / 760);
+    ctx.save();
+    ctx.translate(CW / 2 - 600 * sc, CH / 2 - 380 * sc);
+    ctx.scale(sc, sc);
+
+    var zoom = 1 + camNow * 0.045;
+    ctx.translate(600, 380); ctx.scale(zoom, zoom); ctx.translate(-600, -380);
+
+    var t = now / 1000, par = S.parallax;
+
+    /* 天空 */
+    var sky = ctx.createLinearGradient(0, -80, 0, 560);
+    sky.addColorStop(0, c.sunken);
+    sky.addColorStop(.58, c.surface);
+    sky.addColorStop(1, c.raised);
+    ctx.fillStyle = sky;
+    ctx.fillRect(-160, -140, 1520, 940);
+
+    /* 月 */
+    var mo = 1 + Math.sin(t * .6) * .04;
+    var mx = 898 + px * par * 4, my = 132 + py * par * 3;
+    ctx.fillStyle = c.hot;
+    ctx.globalAlpha = .15;
+    ctx.beginPath(); ctx.arc(mx, my, 22 * mo, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = .24;
+    ctx.beginPath(); ctx.arc(mx, my, 11 * mo, 0, 6.2832); ctx.fill();
+
+    /* 星 */
+    ctx.fillStyle = c.ink;
+    for (var i = 0; i < stars.length; i++){
+      var st = stars[i];
+      ctx.globalAlpha = .18 + .3 * (0.5 + 0.5 * Math.sin(t * 1.4 + st.p));
+      ctx.beginPath();
+      ctx.arc(st.x + px * par * 5, st.y + py * par * 3, st.r, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* 远山两层 */
+    ctx.save();
+    ctx.translate(px * par * 10, py * par * 6);
+    ctx.fillStyle = c.raised; ctx.globalAlpha = .8;
+    ctx.beginPath();
+    ctx.moveTo(-60, 402); ctx.lineTo(120, 336); ctx.lineTo(232, 372); ctx.lineTo(360, 318);
+    ctx.lineTo(470, 368); ctx.lineTo(600, 330); ctx.lineTo(742, 374); ctx.lineTo(880, 326);
+    ctx.lineTo(1010, 370); ctx.lineTo(1120, 340); ctx.lineTo(1260, 396);
+    ctx.lineTo(1260, 520); ctx.lineTo(-60, 520); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c.sunken; ctx.globalAlpha = .86;
+    ctx.beginPath();
+    ctx.moveTo(-60, 424); ctx.lineTo(96, 388); ctx.lineTo(214, 412); ctx.lineTo(344, 380);
+    ctx.lineTo(452, 414); ctx.lineTo(586, 386); ctx.lineTo(716, 418); ctx.lineTo(860, 382);
+    ctx.lineTo(988, 412); ctx.lineTo(1108, 386); ctx.lineTo(1260, 424);
+    ctx.lineTo(1260, 540); ctx.lineTo(-60, 540); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    /* 后景杉林 */
+    forest(ctx, c, "far", px * par * 14, py * par * 7);
+
+    /* 地气 */
+    var halo = ctx.createRadialGradient(600, 404, 20, 600, 404, 320);
+    halo.addColorStop(0, "rgba(207,174,106,.15)");
+    halo.addColorStop(1, "rgba(207,174,106,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(260, 130, 680, 400);
+
+    /* 拜殿 */
+    ctx.save();
+    ctx.translate(px * par * 22, py * par * 10);
+    ctx.fillStyle = c.raised;
+    ctx.beginPath(); ctx.moveTo(486, 414); ctx.lineTo(714, 414); ctx.lineTo(700, 344); ctx.lineTo(500, 344); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c.sunken;
+    ctx.beginPath(); ctx.moveTo(486, 414); ctx.lineTo(714, 414); ctx.lineTo(682, 404); ctx.lineTo(518, 404); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c.raised; ctx.fillRect(512, 418, 176, 76);
+    var flick = .5 + .1 * Math.sin(t * 2.1);
+    ctx.fillStyle = c.accent;
+    ctx.globalAlpha = flick;      ctx.fillRect(536, 436, 42, 40);
+    ctx.globalAlpha = flick + .16; ctx.fillRect(580, 436, 42, 40);
+    ctx.globalAlpha = flick;      ctx.fillRect(624, 436, 42, 40);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = c.rule; ctx.lineWidth = 1.2; ctx.strokeRect(512.5, 418.5, 175, 75);
+    ctx.restore();
+
+    /* 地面与苔痕：让参道落在地上，而不是浮在天空色里 */
+    ctx.save();
+    ctx.translate(px * par * 12, py * par * 6);
+    ctx.fillStyle = c.sunken; ctx.globalAlpha = .62;
+    ctx.fillRect(-140, 512, 1480, 300);
+    ctx.fillStyle = c.ok; ctx.globalAlpha = .08;
+    ctx.beginPath(); ctx.ellipse(430, 640, 260, 70, 0, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(790, 660, 280, 76, 0, 0, 6.2832); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    /* 参道 */
+    ctx.save();
+    ctx.translate(px * par * 18, py * par * 9);
+    ctx.fillStyle = c.raised;
+    ctx.globalAlpha = .9;
+    ctx.beginPath(); ctx.moveTo(556, 760); ctx.lineTo(644, 760); ctx.lineTo(620, 404); ctx.lineTo(580, 404); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = c.rule; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1.1;
+    var ys = [430, 470, 520, 580, 650, 710, 758];
+    for (var k = 0; k < ys.length; k++){
+      var yy = ys[k], f = (yy - 404) / 356, hw = 20 + f * 24;
+      ctx.beginPath(); ctx.moveTo(600 - hw, yy); ctx.lineTo(600 + hw, yy); ctx.stroke();
+    }
+    ctx.restore();
+
+    /* 门在柱间，先门后柱 */
+    gate(ctx, c, camNow);
+    torii(ctx, c, px * par * 30, py * par * 14);
+
+    /* 石灯笼 */
+    lantern(ctx, c, 404 + px * par * 26, 486 + py * par * 12, t, 0);
+    lantern(ctx, c, 796 + px * par * 26, 486 + py * par * 12, t, 1.7);
+
+    /* 其余三步道具 */
+    basin(ctx, c, camNow, t);
+    bell(ctx, c, camNow, t);
+    strip(ctx, c, camNow, t);
+
+    /* 粒子 */
+    var n = RM.matches ? 0 : S.embers;
+    for (var e = 0; e < n && e < embers.length; e++){
+      var p = embers[e];
+      var ey = ((p.y - t * 26 * p.v) % 800 + 800) % 800;
+      var ex = p.x + Math.sin(t * p.sw + p.ph) * 22;
+      ctx.globalAlpha = .16 + .38 * (0.5 + 0.5 * Math.sin(t * 2 + p.ph));
+      ctx.fillStyle = c.hot;
+      ctx.beginPath(); ctx.arc(ex + px * par * 34, ey + py * par * 18, p.s, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* 近景杉林 */
+    forest(ctx, c, "near", px * par * 52, py * par * 26);
+
+    ctx.restore();
+    rafId = requestAnimationFrame(draw);
+  }
+
+  function forest(c2, c, kind, ox, oy){
+    c2.save();
+    c2.translate(ox, oy);
+    var shapes = kind === "far"
+      ? [[-40,760,-40,330,40,250,120,330,120,760],
+         [96,760,96,360,168,286,240,360,240,760],
+         [1104,760,1104,320,1180,244,1256,320,1256,760],
+         [980,760,980,372,1050,300,1120,372,1120,760]]
+      : [[-40,760,-40,300,66,196,150,300,150,760],
+         [1120,760,1120,286,1224,180,1290,286,1290,760]];
+    c2.fillStyle = c.sunken;
+    c2.globalAlpha = kind === "far" ? .38 : .95;
+    for (var i = 0; i < shapes.length; i++){
+      var q = shapes[i];
+      c2.beginPath();
+      c2.moveTo(q[0], q[1]); c2.lineTo(q[2], q[3]); c2.lineTo(q[4], q[5]);
+      c2.lineTo(q[6], q[7]); c2.lineTo(q[8], q[9]); c2.closePath(); c2.fill();
+    }
+    if (kind === "near"){
+      c2.fillStyle = c.surface;
+      c2.globalAlpha = .92;
+      c2.beginPath();
+      c2.moveTo(-40, 760); c2.lineTo(-40, 470); c2.lineTo(60, 400); c2.lineTo(160, 470); c2.lineTo(160, 760);
+      c2.closePath(); c2.fill();
+      c2.beginPath();
+      c2.moveTo(1080, 760); c2.lineTo(1080, 452); c2.lineTo(1180, 386); c2.lineTo(1290, 452); c2.lineTo(1290, 760);
+      c2.closePath(); c2.fill();
+    }
+    c2.restore();
+    c2.globalAlpha = 1;
+  }
+
+  function torii(c2, c, ox, oy){
+    c2.save();
+    c2.translate(600 + ox, 380 + oy);
+    c2.fillStyle = c.warn;
+    c2.beginPath();
+    c2.moveTo(-148, -204); c2.lineTo(148, -204); c2.lineTo(148, -184); c2.lineTo(-148, -184);
+    c2.closePath(); c2.fill();
+    c2.beginPath();
+    c2.moveTo(-148, -204); c2.quadraticCurveTo(-156, -216, -168, -212); c2.lineTo(-148, -184);
+    c2.closePath(); c2.fill();
+    c2.beginPath();
+    c2.moveTo(148, -204); c2.quadraticCurveTo(156, -216, 168, -212); c2.lineTo(148, -184);
+    c2.closePath(); c2.fill();
+    c2.fillRect(-130, -166, 260, 15);
+    c2.fillRect(-100, -184, 30, 366);
+    c2.fillRect(70, -184, 30, 366);
+    c2.fillStyle = c.raised;
+    c2.fillRect(-132, 168, 94, 16);
+    c2.fillRect(38, 168, 94, 16);
+    c2.fillStyle = c.sunken;
+    c2.fillRect(-48, -202, 96, 42);
+    c2.strokeStyle = c.accent; c2.lineWidth = 1.4;
+    c2.strokeRect(-47.5, -201.5, 95, 41);
+    c2.fillStyle = c.accent;
+    c2.font = "16px ui-monospace, Consolas, monospace";
+    c2.textAlign = "center";
+    c2.fillText("YOKAI", 0, -174);
+    c2.textAlign = "start";
+    c2.restore();
+  }
+
+  function lantern(c2, c, x, y, t, phase){
+    var glow = c2.createRadialGradient(x, y, 2, x, y, 52);
+    glow.addColorStop(0, "rgba(240,220,164,.28)");
+    glow.addColorStop(1, "rgba(240,220,164,0)");
+    c2.fillStyle = glow;
+    c2.beginPath(); c2.arc(x, y, 52, 0, 6.2832); c2.fill();
+    c2.fillStyle = c.raised; c2.fillRect(x - 8, y - 16, 16, 30);
+    c2.fillStyle = c.surface; c2.fillRect(x - 12, y + 14, 24, 56);
+    c2.globalAlpha = .66 + .16 * Math.sin(t * 1.9 + phase);
+    c2.fillStyle = c.hot; c2.fillRect(x - 5, y - 8, 10, 14);
+    c2.globalAlpha = 1;
+  }
+
+  function gate(c2, c, cam){
+    var a = near(0, cam);
+    if (a <= .01) return;
+    c2.save();
+    c2.globalAlpha = a;
+    c2.translate(600, 380);
+    c2.fillStyle = c.sunken;
+    c2.fillRect(-70, -150, 140, 318);
+    /* 门缝底下透出的一线灯火，是最省事的「关着」信号 */
+    var leak = c2.createLinearGradient(0, 140, 0, 176);
+    leak.addColorStop(0, "rgba(240,220,164,0)");
+    leak.addColorStop(1, "rgba(240,220,164,.5)");
+    c2.fillStyle = leak;
+    c2.fillRect(-70, 140, 140, 28);
+    c2.fillStyle = c.sunken;
+    /* 门板竖纹与上下横档，避免读成一块虚空 */
+    c2.strokeStyle = c.rule; c2.lineWidth = 1;
+    for (var i = 1; i < 7; i++){
+      var gx = -70 + i * 20;
+      c2.beginPath(); c2.moveTo(gx, -150); c2.lineTo(gx, 168); c2.stroke();
+    }
+    c2.lineWidth = 2;
+    c2.beginPath(); c2.moveTo(-70, -150); c2.lineTo(-70, 168); c2.moveTo(70, -150); c2.lineTo(70, 168); c2.stroke();
+    c2.lineWidth = 1.2;
+    c2.beginPath(); c2.moveTo(-70, -104); c2.lineTo(70, -104); c2.moveTo(-70, 118); c2.lineTo(70, 118); c2.stroke();
+    c2.lineWidth = 1.4;
+    c2.beginPath(); c2.moveTo(0, -150); c2.lineTo(0, 168); c2.stroke();
+    c2.fillStyle = c.accent;
+    c2.beginPath(); c2.arc(-12, 0, 3, 0, 6.2832); c2.fill();
+    c2.beginPath(); c2.arc(12, 0, 3, 0, 6.2832); c2.fill();
+    c2.restore();
+  }
+
+  function basin(c2, c, cam, t){
+    var a = near(1, cam);
+    if (a <= .01) return;
+    c2.save();
+    c2.globalAlpha = a;
+    c2.translate(600, 380);
+    c2.fillStyle = c.raised; c2.fillRect(-80, 208, 160, 54);
+    c2.strokeStyle = c.rule; c2.lineWidth = 1.2; c2.strokeRect(-79.5, 208.5, 159, 53);
+    c2.fillStyle = c.sunken;
+    c2.beginPath(); c2.ellipse(0, 214, 64, 15, 0, 0, 6.2832); c2.fill();
+    c2.strokeStyle = c.accent;
+    for (var i = 0; i < 3; i++){
+      var k = (t * .55 + i / 3) % 1;
+      c2.globalAlpha = a * (1 - k) * .5;
+      c2.beginPath(); c2.ellipse(0, 214, 20 + k * 48, 5 + k * 12, 0, 0, 6.2832); c2.stroke();
+    }
+    c2.globalAlpha = a;
+    c2.strokeStyle = c.raised; c2.lineWidth = 5;
+    c2.beginPath(); c2.moveTo(90, 140); c2.lineTo(64, 198); c2.stroke();
+    c2.strokeStyle = c.accent; c2.lineWidth = 1.4;
+    c2.beginPath(); c2.moveTo(90, 140); c2.quadraticCurveTo(106, 128, 116, 126); c2.stroke();
+    c2.restore();
+  }
+
+  function bell(c2, c, cam, t){
+    var a = near(2, cam);
+    if (a <= .01) return;
+    var sw = Math.sin(t * 1.8) * .16 * a;
+    c2.save();
+    c2.globalAlpha = a;
+    c2.translate(600, 380 - 184);
+    c2.rotate(sw);
+    c2.strokeStyle = c.ink; c2.lineWidth = 2;
+    c2.beginPath(); c2.moveTo(0, 0); c2.lineTo(0, 86); c2.stroke();
+    c2.strokeStyle = c.accent; c2.lineWidth = 2;
+    c2.beginPath(); c2.arc(0, 104, 18, 0, 6.2832); c2.stroke();
+    c2.fillStyle = c.hot;
+    c2.beginPath(); c2.arc(0, 104, 5, 0, 6.2832); c2.fill();
+    c2.restore();
+  }
+
+  function strip(c2, c, cam, t){
+    var a = near(3, cam);
+    if (a <= .01) return;
+    var drop = ease(Math.min(1, a * 1.4));
+    c2.save();
+    c2.globalAlpha = a;
+    c2.translate(600, 380 - 230 + drop * 30);
+    c2.fillStyle = c.ink; c2.fillRect(-32, 0, 64, 250);
+    c2.strokeStyle = c.accent; c2.lineWidth = 1.4; c2.strokeRect(-31.5, .5, 63, 249);
+    c2.strokeStyle = c.surface; c2.lineWidth = 1.6;
+    var rowsY = [46, 66, 86, 106, 126, 146];
+    for (var i = 0; i < rowsY.length; i++){
+      c2.beginPath(); c2.moveTo(-18, rowsY[i]); c2.lineTo(18, rowsY[i]); c2.stroke();
+    }
+    c2.fillStyle = c.warn; c2.fillRect(0, 202, 18, 18);
+    c2.fillStyle = c.ink; c2.font = '11px "Songti SC", serif'; c2.textAlign = "center";
+    c2.fillText("签", 9, 216);
+    c2.textAlign = "start";
+    c2.restore();
+  }
+
+  function startLoop(){
+    if (!rafId){ lastT = 0; resize(); rafId = requestAnimationFrame(draw); }
+  }
+
+  /* ---------- 指针 ---------- */
+  function pointer(e){
+    var box = stage.getBoundingClientRect();
+    tx = ((e.clientX - box.left) / box.width - .5) * 2;
+    ty = ((e.clientY - box.top) / box.height - .5) * 2;
+    if (S.render === "flat"){
+      flat.style.setProperty("--px", (tx * 16 * S.parallax).toFixed(2));
+      flat.style.setProperty("--py", (ty * 12 * S.parallax).toFixed(2));
+    }
+  }
+  stage.addEventListener("pointermove", pointer, { passive:true });
+  stage.addEventListener("pointerleave", function(){
+    tx = 0; ty = 0;
+    if (S.render === "flat"){
+      flat.style.setProperty("--px", 0);
+      flat.style.setProperty("--py", 0);
+    }
+  });
+
+  /* ---------- 参数 ---------- */
+  function bindRange(id, outId, key, fmt){
+    var el = document.getElementById(id);
+    var out = document.getElementById(outId);
+    function sync(){
+      var v = parseFloat(el.value);
+      S[key] = v;
+      out.textContent = fmt(v);
+      if (key === "parallax") root.style.setProperty("--parallax", v);
+      if (key === "fadeMs")   root.style.setProperty("--fade", v + "ms");
+    }
+    el.addEventListener("input", sync);
+    sync();
+  }
+
+  bindRange("k-par",    "o-par",    "parallax", function(v){ return v.toFixed(2); });
+  bindRange("k-embers", "o-embers", "embers",   function(v){ return String(v); });
+  bindRange("k-step",   "o-step",   "stepMs",   function(v){ return v + " ms"; });
+  bindRange("k-fade",   "o-fade",   "fadeMs",   function(v){ return v + " ms"; });
+
+  var selBasis = document.getElementById("k-basis");
+  selBasis.addEventListener("change", function(){
+    S.basis = selBasis.value;
+    document.getElementById("o-basis").textContent =
+      S.basis === "webgl2" ? "WebGL2" : (S.basis === "cores" ? "硬件并发" : "设备内存");
+    COL = null;
+    applyMode();
+  });
+
+  var selForce = document.getElementById("k-force");
+  selForce.addEventListener("change", function(){
+    S.force = selForce.value;
+    document.getElementById("o-force").textContent =
+      S.force === "auto" ? "自动" : (S.force === "3d" ? "强制 3D" : "强制静态");
+    applyMode();
+  });
+
+  /* ---------- 可见性与偏好 ---------- */
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) stopLoop();
+    else if (S.render === "3d") startLoop();
+    elLoop.textContent = (S.render === "3d" && !document.hidden) ? "帧循环：运行" : "帧循环：已停止";
+  });
+
+  RM.addEventListener("change", function(){
+    if (S.render === "3d"){ stopLoop(); startLoop(); }
+    applyMode();
+  });
+
+  window.addEventListener("resize", function(){ if (S.render === "3d") resize(); });
+  if ("ResizeObserver" in window){
+    new ResizeObserver(function(){ if (S.render === "3d") resize(); }).observe(stage);
+  }
+
+  /* ---------- 启动 ---------- */
+  dg.setAttribute("data-step", "0");
+  applyMode();
+  renderSteps();
+})();
+</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-26T18:23:09+08:00",
+  "generated_at": "2026-11-27T20:28:17",
   "generator": "scripts/build_manifest.py",
   "source_root": "C:/Users/13128/Documents/xwechat_files/wxid_13x5gc1a6zd722_9d54/msg/file/2026-11",
-  "count": 8,
-  "total_bytes": 17085230,
+  "count": 9,
+  "total_bytes": 18385830,
   "originals": [
     {
       "id": "S05",
@@ -191,6 +191,49 @@
       "bytes": 1676567,
       "sha256": "e4a74caaaa85265996032d51e9227328146329160d76fdb437a6cd6204e2248d",
       "verified_both_sides": true
+    },
+    {
+      "id": "S13",
+      "repo_path": "sources/originals/yokai/shrine.html",
+      "original_name": "yokai.jp/zh-CN/shrine",
+      "title": "妖怪神社 在线参拜（远程抓取件）",
+      "kind": "单页交互式参拜流程（Canvas2D 序列帧 + DOM 覆盖层）",
+      "size_class": "1.3 MB（4 个文件）",
+      "author": "妖怪神社 YOKAI.JP",
+      "origin": "https://yokai.jp/zh-CN/shrine",
+      "acquired_at": "2026-11-27",
+      "archived_at": "2026-11-27",
+      "authorization": "user-confirmed",
+      "authorization_note": "用户声明已取得权利人使用许可",
+      "retained_original": true,
+      "extract_targets": [
+        "无 WebGL：13 次 getContext(2d)、315 处 .webp 序列帧",
+        "noscript 指向 /zh-CN/shrine-legacy 的独立轻量路由",
+        "prefers-reduced-motion 被处理 10 次",
+        "DOM 覆盖层 sb-caption / sb-ema-* 与 canvas 分工",
+        "四步仪式状态机：进入/净手/参拜/结果"
+      ],
+      "tech_notes": "关联文件：tour-engine.js(800752B)、shrine.css(87161B)、poster-night-1920.webp(324422B)，同目录；未见 three.js 与 WebGL 上下文，未见 deviceMemory/hardwareConcurrency 探测",
+      "bytes": 88265,
+      "sha256": "7ed010483c6a501b076101b0e7f023b4734a3371eb73b574013d8824b10b3993",
+      "verified_both_sides": false,
+      "companions": [
+        {
+          "name": "tour-engine.js",
+          "bytes": 800752,
+          "sha256": "256d4db7450a38c2488bdfeca021b49b949f2504fc834dfb6680090af058b275"
+        },
+        {
+          "name": "shrine.css",
+          "bytes": 87161,
+          "sha256": "602a0fc43896012bc999597b14d376bf744836d120582892d877fe80c1394394"
+        },
+        {
+          "name": "poster-night-1920.webp",
+          "bytes": 324422,
+          "sha256": "d08b1c72b16f05c06d2c80e697eb9511dfb8036528910181f401cd04a6cb08ee"
+        }
+      ]
     }
   ]
 }

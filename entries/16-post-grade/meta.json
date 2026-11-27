@@ -1,0 +1,195 @@
+{
+  "schema_version": "1.0.0",
+  "id": "16-post-grade",
+  "title": "单 pass 后期参数台：13 个 uniform 各自在画面上做什么",
+  "one_liner": "同一套版式加了后期之后，每页都「有质感」，但被问颗粒加多少、暗角压多深时只能凭感觉；13 个参数不摊开，过量与不足的边界永远说不清。",
+  "kind": "pipeline",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "post-process",
+      "film-grain",
+      "bloom",
+      "halftone",
+      "vignette"
+    ],
+    "medium": [
+      "css",
+      "svg",
+      "dom"
+    ],
+    "use_case": [
+      "方法论流程讲解",
+      "交互演示"
+    ],
+    "visual_style": [
+      "editorial",
+      "dark",
+      "hard-edge"
+    ]
+  },
+  "when_to_use": [
+    "要讲清一个后期参数到底改变什么，需要同一张图上的即时对照",
+    "给 deck 定统一质感，想在写死参数前先看每个滑杆过量的样子",
+    "验收别人的截图：判断它的问题是过曝、过饱和还是颗粒太重",
+    "需要一组纯 CSS 的后期层，不想为颗粒和暗角引入 WebGL"
+  ],
+  "when_not_to_use": [
+    "需要逐帧还原原件的 tonemap 与多级 bloom：这里只有 CSS 近似，uTone 没有真正等价物",
+    "画面是纯黑底：screen 混合的 bloom 与 lift 在纯黑上几乎不可见",
+    "低端设备连续拖动 13 个滑杆：每层模糊都会重建合成，帧率会掉",
+    "要交付 PPTX：后期层不进幻灯片，只能截成固定的一帧"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": [
+      "系统中文黑体：PingFang SC / Microsoft YaHei / Noto Sans CJK SC",
+      "系统等宽：ui-monospace / Cascadia Mono / Consolas"
+    ]
+  },
+  "size": {
+    "entry_kb": 58,
+    "runtime_kb": 7,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "medium",
+    "gpu": "compositor",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90 及以上；bloom 与色差各建一层合成，1440×900 下建议把 bloom 模糊半径压到 15px 以内"
+  },
+  "source": {
+    "origin": "local",
+    "ref": "S07",
+    "author": "待确认",
+    "note": "sources/originals/the-last-boring-slide.html 单 pass 后期：片元 L4322-4328，uniform 默认值与 post() 的参数映射在 L4329。取 13 个参数名、执行顺序与各自公式；着色器不复制，全部改成 CSS/SVG 近似"
+  },
+  "params": [
+    {
+      "name": "uBloom",
+      "type": "number",
+      "default": 0.42,
+      "range": "0–1.2",
+      "effect": "亮部溢出的强度。原件把降采样后的亮部加到原图上，post() 里再乘 1.6/层数。超过 0.8 后高光连成一片，小字开始发光"
+    },
+    {
+      "name": "uGrain",
+      "type": "number",
+      "default": 0.14,
+      "range": "0–0.60",
+      "effect": "逐像素噪声的幅度，按 1−|亮度−0.5| 加权，所以中间调最脏、纯黑纯白最干净。0.3 以上暗部出现彩色噪点"
+    },
+    {
+      "name": "uCA",
+      "type": "number",
+      "default": 0.16,
+      "range": "0–1",
+      "effect": "径向色差。偏移量是 d·dot(d,d)·uCA，越靠边越明显、中心为零。0.5 以上细线断成红蓝两截"
+    },
+    {
+      "name": "uHal",
+      "type": "number",
+      "default": 0.34,
+      "range": "0–1",
+      "effect": "不是独立光晕通道，而是给 bloom 项乘一个暖色偏置：R 与 G 升、B 降。0.8 以上高光周围糊成橙色"
+    },
+    {
+      "name": "uVig",
+      "type": "number",
+      "default": 0.30,
+      "range": "0–0.90",
+      "effect": "四角压暗，权重是 smoothstep(0.25,1.05,半径) 再乘 1.1。0.6 以上会吃掉页脚与页码"
+    },
+    {
+      "name": "uTone",
+      "type": "number",
+      "default": 1,
+      "range": "0 / 1 / 2",
+      "effect": "0 关闭，1 AgX，2 ACES。它改变高光滚降与饱和度，CSS 没有等价函数，只能拿 contrast/saturate 乘一个档位系数"
+    },
+    {
+      "name": "uSat",
+      "type": "number",
+      "default": 1.06,
+      "range": "0–2",
+      "effect": "以亮度为轴的饱和度混合。1.4 以上肤色先变成塑料橙，红色通道最先削顶"
+    },
+    {
+      "name": "uCon",
+      "type": "number",
+      "default": 1.04,
+      "range": "0.5–2",
+      "effect": "以 0.5 为轴的对比度。1.5 以上暗部并阶，细线消失；低于 0.8 整页发灰"
+    },
+    {
+      "name": "uFade",
+      "type": "number",
+      "default": 0.05,
+      "range": "0–1",
+      "effect": "整幅向 uFadeC 混合的比例。0.35 以上像褪色旧照片，文字对比度先掉"
+    },
+    {
+      "name": "uFadeC",
+      "type": "number",
+      "default": 0,
+      "range": "任意颜色",
+      "effect": "褪色的目标色。原件是三分量，demo 用一根 0–1 的滑杆在暗面与纸色之间取，0 为黑场"
+    },
+    {
+      "name": "uLift",
+      "type": "number",
+      "default": 0.05,
+      "range": "0–0.35",
+      "effect": "按 1−c 抬升，暗部抬得多、高光几乎不动。0.15 以上黑场发灰，投影上整页变浑"
+    },
+    {
+      "name": "uGain",
+      "type": "number",
+      "default": 1,
+      "range": "0.5–1.8",
+      "effect": "逐通道增益，在 tonemap 与 sRGB 之后执行，只做乘法。1.4 以上整体过曝，但高光不会被滚降救回来"
+    },
+    {
+      "name": "uExp",
+      "type": "number",
+      "default": 1.02,
+      "range": "0.5–2",
+      "effect": "曝光，在 tonemap 之前乘。和 uGain 数值相同但位置不同：改 uExp 会改变 tonemap 的输入，改 uGain 只是压结果"
+    }
+  ],
+  "pitfalls": [
+    "多个 filter 函数写在一个 filter 里时按书写顺序执行，brightness() contrast() 与 contrast() brightness() 结果不同；每多一个函数就多一次离屏绘制，13 个滑杆同时动时低端机会掉帧。",
+    "feTurbulence 生成的颗粒是静态位图。想让它动，改 seed 会重算整张噪声图，每帧重算等于每帧跑一次滤镜；可行的做法是平铺一小块噪声再位移 background-position。",
+    "mix-blend-mode: screen 在纯黑底上等于没有效果：screen(0, x) = x，bloom 与 lift 都会「看不见」。画面底色必须是深灰而不是 #000。",
+    "色差的三通道副本用 screen 合回时会整体提亮约一档。必须让原图副本同时退场（demo 用 --ca-on 交叉淡出），否则色差看起来像过曝。",
+    "radial-gradient 的暗角在非正方形容器里要写 ellipse 或带长宽比的尺寸；只写 circle 会在 16:9 画面上把左右压得比上下重。",
+    "filter 会强制建立合成层。给整棵画面挂 filter 后再在里面放 blur 副本，等于两层离屏；把模糊半径从 15px 加到 40px，1440×900 下单帧成本会翻数倍。"
+  ],
+  "ppt_compat": {
+    "verdict": "html_only",
+    "reasons": [
+      "13 个参数需要实时联动，静态帧无法表达参数之间的关系",
+      "uTone 的 tonemap 曲线与多级 bloom 在 PPTX 里没有对应对象",
+      "颗粒是逐帧噪声，导出后只剩一张固定纹理"
+    ],
+    "fallback": "只用基础对比度/饱和度调色，颗粒与色差全部放弃"
+  },
+  "variants": [
+    {
+      "name": "纯滤镜版",
+      "description": "只保留 brightness/contrast/saturate 三个滤镜，删掉 bloom、色差、颗粒、暗角与叠层。画面最干净，也最容易搬进 PPTX 截图流程"
+    },
+    {
+      "name": "固定三档版",
+      "description": "把原图、轻度、过量三组参数烘焙成三张截图并排，去掉全部滑杆。适合打印与评审，不适合现场调"
+    },
+    {
+      "name": "无颗粒版",
+      "description": "去掉 feTurbulence 层。省掉一次全屏混合，投影仪上也不会把噪点放大成脏块"
+    }
+  ],
+  "related": [
+    "07-deck-transition"
+  ]
+}
