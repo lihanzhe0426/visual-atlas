@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0.0",
+  "id": "23-dithering",
+  "title": "抖动四格：同一张渐变在无抖动、Bayer 4×4、Bayer 8×8、Floyd–Steinberg 下的色阶差",
+  "one_liner": "讲色阶压缩时，一张静态渐变图只能说明「变少了」，说不清 Bayer 的固定点阵与误差扩散的随机颗粒差在哪；色阶、矩阵、扩散三个变量不并排，听众分不清是矩阵在变还是色阶在变。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "post-process",
+      "halftone"
+    ],
+    "medium": [
+      "canvas2d",
+      "dom"
+    ],
+    "use_case": [
+      "对照说明",
+      "交互演示",
+      "方法论流程讲解"
+    ],
+    "visual_style": [
+      "editorial",
+      "dark",
+      "hard-edge"
+    ]
+  },
+  "when_to_use": [
+    "要解释「有限色阶」与「抖动」不是同一件事：一个降精度，一个用空间换色调。",
+    "需要在同一张源图上比较有序抖动与误差扩散的空间纹理差异。",
+    "给印刷、LED 屏、1-bit 显示这类受限介质定方案，先确认色阶数与矩阵尺寸的可用区间。",
+    "教学时要把色阶数、矩阵尺寸、扩散强度拆成独立变量，避免一次改三个。"
+  ],
+  "when_not_to_use": [
+    "要还原原件的 16 万立方体 Three.js 动画：这里只有 Canvas2D 的静态四格与放大窗。",
+    "要处理真实照片的边缘与细节：本题源图是程序生成的渐变，不含高频纹理与锐边。",
+    "要交付可印刷的网点分色：没有 CMYK 分版、网点角度与网点形状控制。",
+    "要在十年以上的低端设备上连续拖动滑杆并保持 60fps：四格逐像素重算，Floyd–Steinberg 还是串行的。"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": [
+      "系统中文黑体：PingFang SC / Microsoft YaHei / Noto Sans CJK SC",
+      "系统等宽：ui-monospace / Cascadia Mono / Consolas"
+    ]
+  },
+  "size": {
+    "entry_kb": 192,
+    "runtime_kb": 27,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "none",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90 及以上；四格合计约 43 万像素，滑杆拖动按帧合并重算。Floyd–Steinberg 逐行串行，老旧低端机在 2 级时会掉帧。"
+  },
+  "source": {
+    "origin": "remote",
+    "ref": "S15",
+    "author": "Codrops / 原作者见页面",
+    "note": "2026-11-27 访问。取 S15 教程包 assets/index-CMDRNX-q.js 里 bayer4x4 与 bayer8x8 的阈值数组，以及片中 step(ditheringThreshold, imageColor) 的比较式；递归生成、Floyd–Steinberg、Canvas2D 与界面为本题重写。原作者 Damar Aji Pramudita，文章 2026-04-01。"
+  },
+  "params": [
+    {
+      "name": "目标色阶数",
+      "type": "number",
+      "default": 4,
+      "range": "2 / 4 / 8 / 16",
+      "effect": "每通道的目标级数。2 级只剩黑白两档，白点密度等于线性亮度；16 级时色带变细，Bayer 与误差扩散的纹理差异反而更难看清。"
+    },
+    {
+      "name": "矩阵尺寸",
+      "type": "number",
+      "default": 4,
+      "range": "2 / 4 / 8（第二格自动取 2s，封顶 16）",
+      "effect": "有序抖动的基准矩阵。s 决定阈值在一个 s×s 方块里的轮转周期；s 越大过渡越细，但空间分辨率越低，细笔画会被点阵吃掉。"
+    },
+    {
+      "name": "误差扩散强度",
+      "type": "number",
+      "default": 1,
+      "range": "0–1.4",
+      "effect": "Floyd–Steinberg 把误差推给邻居时的倍率。0 等于不做扩散，回到直接取整；超过 1 会把误差放大，平坦区出现蠕虫状纹理与色斑。"
+    },
+    {
+      "name": "图像类型",
+      "type": "string",
+      "default": "gradient",
+      "range": "gradient / noise",
+      "effect": "源图类型。渐变有光滑的长过渡，最容易看出色带；照片式噪声加入低频起伏，用来观察抖动在非单调区域是否产生脏点。"
+    },
+    {
+      "name": "放大倍数",
+      "type": "number",
+      "default": 6,
+      "range": "2–10",
+      "effect": "右上角放大窗的倍数。倍数越高，单颗抖动点越大，越容易看清 Bayer 的棋盘格与误差扩散的孤立点；超过 8 倍时取样框只剩十几个像素。"
+    }
+  ],
+  "pitfalls": [
+    "Bayer 矩阵要按 2 的幂递归生成：4×4 的每个值来自 2×2 的 v*4 再加 0/2/3/1。手写 8×8 很容易把某一行的 48 与 32 写反，结果不是阈值重复就是缺少某个值，画面上会出现一条固定的亮带。",
+    "误差扩散必须在浮点缓冲里做。直接读写 8 位像素时，误差 (old−q) 经常小于 1/255，写回去被截断成 0，Floyd–Steinberg 看起来和直接取整一样，只是多了几条随机噪点。",
+    "目标色阶为 2 时，量化要在线性光里做再编码回 sRGB。把 8 位 sRGB 值直接当线性值量化，中间调（sRGB 128，线性约 0.21）会被判成黑，整幅明显偏暗；反过来只在 sRGB 里量化，白点比例又会偏高。",
+    "有序抖动的阈值要先归一化到 [0,1)：用 (M+0.5)/n²，不要用 M/n²。后者在 n² 个像素里少一个阈值，2 级时最亮的一档永远取不到，整格会暗半档。",
+    "Canvas 的 CSS 尺寸与位图尺寸不一致时，浏览器会做双线性缩放，抖动点被抹成灰雾。把 image-rendering 设为 pixelated，并让显示尺寸接近位图尺寸，才能看到单颗点。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "四格的关键信息是并排差异，单帧可以完整截下",
+      "放大窗与色阶条是静态叠加，截图能保留",
+      "滑杆联动与图像类型切换属于交互，静态帧只能选一组参数"
+    ],
+    "fallback": "截四种处理并排的一张对比图：默认 4 级、矩阵 4、渐变源，保留色阶条与放大窗；需要讲 2 级时再补一张同版式的 2 级截图。"
+  },
+  "variants": [
+    {
+      "name": "静态四联图",
+      "description": "把默认参数烘焙成一张一行四格的对比图，去掉滑杆与放大窗，直接进 PPTX 或打印。"
+    },
+    {
+      "name": "1-bit 单色版",
+      "description": "色阶锁在 2 级，调色板改成纸白与墨黑，只保留 Bayer 与误差扩散两格，适合讲二值显示与墨水屏。"
+    },
+    {
+      "name": "蓝噪声版",
+      "description": "把 Bayer 矩阵换成 void-and-cluster 生成的蓝噪声阈值，点阵更不规则、平坦区更均匀；原件的阈值表里就有 14×14 的 voidAndCluster 数据可参考。"
+    }
+  ],
+  "related": [
+    "16-post-grade"
+  ]
+}

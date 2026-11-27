@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>CSS 切片故障 · Signal Glitch</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<style>
+/* ==========================================================================
+   24-css-glitch / demo
+   切片与位移手法取自 S15 的 CSS Glitch Effect（css/demo1.css 的
+   glitch-anim-text 与五层 glitch__img）。原件的图层是图片，这里换成文字，
+   并把五层固定关键帧改成按切片数量生成的 clip-path 条带。
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { background: var(--surface-sunken); }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background: var(--surface-sunken);
+  font: 14px/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 1380px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 28px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── 页头 ─────────────────────────────────────────────────────────────── */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 4px 44px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.kicker {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  margin: 0;
+  font: 400 30px/1.2 var(--font-display);
+  letter-spacing: 0.01em;
+}
+.lede {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* ── 舞台与参数栏 ─────────────────────────────────────────────────────── */
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 0;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  flex: 1;
+  min-height: 0;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  min-height: 520px;
+  padding: 44px 36px;
+  overflow: hidden;
+  background-color: var(--surface-sunken);
+  background-image:
+    radial-gradient(72% 64% at 50% 44%, var(--surface-raised), transparent 72%),
+    linear-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 44px 44px, 44px 44px;
+  background-position: 0 0, 0 0, 0 0;
+}
+.stage::before,
+.stage::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--accent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.stage::before { top: 11px; left: 11px; border-right: 0; border-bottom: 0; }
+.stage::after { right: 11px; bottom: 11px; border-left: 0; border-top: 0; }
+
+.stage__tag {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: 0.42em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.stage__note {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font: 10.5px/1.5 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+/* ── 故障标题 ─────────────────────────────────────────────────────────── */
+.glitch {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font: 400 clamp(58px, 8.8vw, 126px)/1.08 var(--font-display);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  white-space: nowrap;
+  isolation: isolate;
+  --ca: 6px;
+  --ghost: 0.75;
+  --cycle: 4s;
+}
+
+.glitch__base {
+  position: relative;
+  display: block;
+  color: var(--ink);
+}
+
+.glitch__ghost {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: screen;
+  white-space: nowrap;
+}
+.glitch__ghost--a {
+  color: var(--warn);
+  opacity: calc(var(--ghost) * 0.5);
+  transform: translate3d(calc(var(--ca) * -1.05), 0, 0);
+}
+.glitch__ghost--b {
+  color: var(--focus);
+  opacity: calc(var(--ghost) * 0.42);
+  transform: translate3d(calc(var(--ca) * 1.05), calc(var(--ca) * 0.14), 0);
+}
+
+.glitch__slices {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.slice {
+  position: absolute;
+  inset: 0;
+  display: block;
+  clip-path: inset(var(--top, 0%) 0 var(--bot, 0%) 0);
+  transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0);
+  animation: slice-jitter var(--cycle) steps(1, end) infinite;
+  animation-delay: var(--delay, 0s);
+  animation-play-state: paused;
+  will-change: transform;
+}
+.slice > span {
+  display: block;
+  white-space: nowrap;
+  color: var(--ink);
+  text-shadow:
+    calc(var(--ca) * -0.55) 0 0 color-mix(in srgb, var(--warn) 62%, transparent),
+    calc(var(--ca) * 0.55) 0 0 color-mix(in srgb, var(--focus) 58%, transparent);
+}
+.slice.is-band {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.stage[data-trigger="always"] .slice { animation-play-state: running; }
+.stage[data-trigger="hover"] .slice { animation-play-state: paused; }
+.stage[data-trigger="hover"].is-hover .slice { animation-play-state: running; }
+.stage[data-trigger="random"] .slice { animation-play-state: paused; }
+.stage[data-trigger="random"].is-burst .slice { animation-play-state: running; }
+
+@keyframes slice-jitter {
+  0% {
+    transform: translate3d(var(--dx), var(--dy), 0);
+  }
+  17% {
+    transform: translate3d(calc(var(--dx) * -0.45), 0, 0);
+  }
+  33% {
+    transform: translate3d(calc(var(--dx) * 0.92), var(--dy), 0) skewX(-1.4deg);
+  }
+  51% {
+    transform: translate3d(calc(var(--dx) * -0.18), 0, 0);
+  }
+  68% {
+    transform: translate3d(calc(var(--dx) * 1.12), calc(var(--dy) * -0.6), 0);
+  }
+  84% {
+    transform: translate3d(calc(var(--dx) * 0.36), var(--dy), 0) skewX(0.9deg);
+  }
+  100% {
+    transform: translate3d(var(--dx), var(--dy), 0);
+  }
+}
+
+/* 关闭动画：切片与色差层一起退场，只留可读的静态标题 */
+.glitch.is-off .slice,
+.glitch.is-off .glitch__ghost { display: none; }
+
+/* ── 参数栏 ───────────────────────────────────────────────────────────── */
+.panel {
+  border-left: 1px solid var(--rule);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  background: var(--surface);
+}
+.panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.panel__head b {
+  font: 400 12px/1.3 var(--font-body);
+  letter-spacing: 0.04em;
+}
+.panel__head span {
+  font: 9px/1.3 var(--font-mono);
+  color: var(--ink-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.field { display: grid; gap: 6px; }
+.field > label,
+.field > .field__label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font: 9.5px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+.field b {
+  color: var(--ink);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--rule);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-track {
+  height: 1px;
+  background: var(--rule);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+
+.seg { display: flex; border: 1px solid var(--rule); }
+.seg button {
+  appearance: none;
+  flex: 1;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 10.5px/1 var(--font-mono);
+  padding: 7px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.seg button:focus-visible {
+  outline: 2px solid var(--accent-hot);
+  outline-offset: -2px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid var(--rule);
+  font-size: 11.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.switch input {
+  accent-color: var(--accent);
+  width: 13px;
+  height: 13px;
+  margin: 0;
+}
+.switch span { line-height: 1.4; }
+
+.status {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font: 9.5px/1.5 var(--font-mono);
+  color: var(--ink-muted);
+  letter-spacing: 0.03em;
+}
+.status b { color: var(--accent); font-weight: 400; }
+
+.hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+  min-height: 32px;
+}
+
+/* ── 页脚 ─────────────────────────────────────────────────────────────── */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--rule);
+  font: 9.5px/1.6 var(--font-mono);
+  color: var(--ink-muted);
+}
+.foot span:last-child { text-align: right; }
+
+@media (max-width: 1080px) {
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .bench { grid-template-columns: minmax(0, 1fr); flex: initial; }
+  .panel { border-left: 0; border-top: 1px solid var(--rule); }
+  .stage { min-height: 420px; }
+}
+@media (max-width: 680px) {
+  .stage { padding: 32px 18px; }
+  .glitch { font-size: clamp(40px, 13vw, 64px); }
+}
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="head">
+    <p class="kicker">24 · CSS Glitch</p>
+    <h1>故障感来自切片错位，不来自滤镜</h1>
+    <p class="lede">标题被切成若干条带，每片向左右错开一点，再用两层色差副本叠出信号中断的观感。参数栏把切片、位移、色差与周期分开，方便逐项看过量。</p>
+  </header>
+
+  <section class="bench">
+    <div class="stage" id="stage" data-trigger="always">
+      <p class="stage__tag">Transmission / 04</p>
+
+      <h2 class="glitch" id="glitch">
+        <span class="glitch__base">信号中断</span>
+        <span class="glitch__ghost glitch__ghost--a" aria-hidden="true">信号中断</span>
+        <span class="glitch__ghost glitch__ghost--b" aria-hidden="true">信号中断</span>
+        <span class="glitch__slices" id="slices" aria-hidden="true"></span>
+      </h2>
+
+      <p class="stage__note">故障层只作用于标题，正文保持常规排版。</p>
+    </div>
+
+    <aside class="panel" aria-label="故障参数">
+      <div class="panel__head">
+        <b>参数</b>
+        <span>clip-path / text-shadow</span>
+      </div>
+
+      <div class="field">
+        <label for="count">切片数量 <b id="countOut">14</b></label>
+        <input id="count" type="range" min="3" max="32" step="1" value="14">
+      </div>
+
+      <div class="field">
+        <label for="amp">每片位移 <b id="ampOut">10 px</b></label>
+        <input id="amp" type="range" min="0" max="28" step="1" value="10">
+      </div>
+
+      <div class="field">
+        <label for="ca">色差偏移 <b id="caOut">6 px</b></label>
+        <input id="ca" type="range" min="0" max="14" step="1" value="6">
+      </div>
+
+      <div class="field">
+        <label for="cycle">动画周期 <b id="cycleOut">4.0 s</b></label>
+        <input id="cycle" type="range" min="1.5" max="8" step="0.5" value="4">
+      </div>
+
+      <div class="field">
+        <span class="field__label">触发方式</span>
+        <div class="seg" id="segTrigger" role="group" aria-label="触发方式">
+          <button type="button" data-v="always" aria-pressed="true">常驻</button>
+          <button type="button" data-v="hover" aria-pressed="false">悬停</button>
+          <button type="button" data-v="random" aria-pressed="false">定时随机</button>
+        </div>
+      </div>
+
+      <label class="switch" for="off">
+        <input id="off" type="checkbox">
+        <span>关闭动画（静态对照）</span>
+      </label>
+
+      <p class="status" id="status">常驻 · 14 片 · 周期 4.0s</p>
+      <p class="hint" id="hint">切片边界用百分比，位移用 px；元素尺寸变化时只重建条带，不重算位移。</p>
+    </aside>
+  </section>
+
+  <footer class="foot">
+    <span>clip-path 条带位移 + text-shadow 色差；JS 只把随机位移写进 CSS 变量。</span>
+    <span>切片边界按元素自身盒子取百分比，超出部分由 overflow 裁掉。</span>
+  </footer>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var stage = document.getElementById('stage');
+  var glitch = document.getElementById('glitch');
+  var slicesBox = document.getElementById('slices');
+  var statusEl = document.getElementById('status');
+  var hintEl = document.getElementById('hint');
+  var offEl = document.getElementById('off');
+
+  var state = {
+    slices: 14,
+    amp: 10,
+    ca: 6,
+    cycle: 4,
+    trigger: 'always',
+    off: false
+  };
+
+  var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduced = mq.matches;
+  var forcedByReduced = false;
+  var gen = 0;
+  var timers = [];
+
+  function clearTimers() {
+    for (var i = 0; i < timers.length; i++) {
+      clearTimeout(timers[i]);
+      clearInterval(timers[i]);
+    }
+    timers = [];
+    gen++;
+  }
+
+  function cutsFor(k) {
+    var edges = [0];
+    for (var i = 1; i < k; i++) {
+      var jitter = (Math.random() - 0.5) * (42 / k);
+      edges.push(i / k * 100 + jitter);
+    }
+    edges.push(100);
+    edges.sort(function (a, b) { return a - b; });
+    return edges;
+  }
+
+  function buildSlices() {
+    var edges = cutsFor(state.slices);
+    slicesBox.innerHTML = '';
+    for (var i = 0; i < state.slices; i++) {
+      var s = document.createElement('span');
+      s.className = 'slice' + (i % 6 === 2 ? ' is-band' : '');
+      s.style.setProperty('--top', edges[i].toFixed(2) + '%');
+      s.style.setProperty('--bot', (100 - edges[i + 1]).toFixed(2) + '%');
+      s.style.setProperty('--delay', (-Math.random() * state.cycle).toFixed(2) + 's');
+      s.style.setProperty('--dx', '0px');
+      s.style.setProperty('--dy', '0px');
+      var t = document.createElement('span');
+      t.textContent = '信号中断';
+      s.appendChild(t);
+      slicesBox.appendChild(s);
+    }
+  }
+
+  function randomize(scale) {
+    var nodes = slicesBox.children;
+    for (var i = 0; i < nodes.length; i++) {
+      var s = nodes[i];
+      var dx = (Math.random() * 2 - 1) * state.amp * scale;
+      var dy = (Math.random() * 2 - 1) * state.amp * 0.10 * scale;
+      if (i % 4 === 1) dx *= 1.3;
+      s.style.setProperty('--dx', dx.toFixed(1) + 'px');
+      s.style.setProperty('--dy', dy.toFixed(1) + 'px');
+    }
+  }
+
+  function resetOffsets() {
+    var nodes = slicesBox.children;
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].style.setProperty('--dx', '0px');
+      nodes[i].style.setProperty('--dy', '0px');
+    }
+  }
+
+  function updateStatus() {
+    var label = state.trigger === 'always' ? '常驻'
+      : state.trigger === 'hover' ? '悬停' : '定时随机';
+    statusEl.innerHTML = '<b>' + label + '</b> · ' + state.slices + ' 片 · 周期 ' +
+      state.cycle.toFixed(1) + 's' + (state.off ? ' · 静态' : '');
+  }
+
+  function applyVars() {
+    glitch.style.setProperty('--ca', state.ca + 'px');
+    glitch.style.setProperty('--cycle', state.cycle + 's');
+    glitch.style.setProperty('--ghost', String(Math.min(1, state.ca / 8)));
+    stage.setAttribute('data-trigger', state.trigger);
+  }
+
+  function restart() {
+    clearTimers();
+    var my = gen;
+    if (state.off || reduced) return;
+
+    if (state.trigger === 'always') {
+      timers.push(setInterval(function () {
+        if (my !== gen) return;
+        randomize(1);
+      }, Math.max(130, state.cycle * 1000 / 6)));
+      return;
+    }
+
+    if (state.trigger === 'random') {
+      var loop = function () {
+        if (my !== gen) return;
+        stage.classList.add('is-burst');
+        randomize(1.25);
+        var n = 0;
+        var iv = setInterval(function () {
+          if (my !== gen) { clearInterval(iv); return; }
+          randomize(0.9);
+          if (++n >= 3) {
+            clearInterval(iv);
+            stage.classList.remove('is-burst');
+          }
+        }, 70);
+        timers.push(iv);
+        timers.push(setTimeout(loop, Math.max(1100, state.cycle * 1000)));
+      };
+      timers.push(setTimeout(loop, Math.max(600, state.cycle * 420)));
+    }
+  }
+
+  function applyOff() {
+    glitch.classList.toggle('is-off', state.off);
+    if (state.off || reduced) {
+      stage.classList.remove('is-burst');
+      clearTimers();
+    } else {
+      restart();
+    }
+    updateStatus();
+  }
+
+  function setTrigger(next) {
+    state.trigger = next;
+    applyVars();
+    stage.classList.remove('is-burst');
+    if (next === 'hover' || next === 'random') resetOffsets();
+    else randomize(1);
+    restart();
+    updateStatus();
+  }
+
+  /* ── 参数控件 ───────────────────────────────────────────────────── */
+  var count = document.getElementById('count');
+  var countOut = document.getElementById('countOut');
+  count.addEventListener('input', function () {
+    state.slices = parseInt(count.value, 10);
+    countOut.textContent = state.slices;
+    buildSlices();
+    if (state.trigger === 'always' && !state.off && !reduced) randomize(1);
+    updateStatus();
+  });
+
+  var amp = document.getElementById('amp');
+  var ampOut = document.getElementById('ampOut');
+  amp.addEventListener('input', function () {
+    state.amp = parseInt(amp.value, 10);
+    ampOut.textContent = state.amp + ' px';
+    if (state.trigger === 'always' && !state.off && !reduced) randomize(1);
+  });
+
+  var ca = document.getElementById('ca');
+  var caOut = document.getElementById('caOut');
+  ca.addEventListener('input', function () {
+    state.ca = parseInt(ca.value, 10);
+    caOut.textContent = state.ca + ' px';
+    applyVars();
+  });
+
+  var cycle = document.getElementById('cycle');
+  var cycleOut = document.getElementById('cycleOut');
+  cycle.addEventListener('input', function () {
+    state.cycle = parseFloat(cycle.value);
+    cycleOut.textContent = state.cycle.toFixed(1) + ' s';
+    applyVars();
+    restart();
+    updateStatus();
+  });
+
+  var seg = document.getElementById('segTrigger');
+  var segBtns = Array.prototype.slice.call(seg.querySelectorAll('button'));
+  segBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      segBtns.forEach(function (o) {
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+      });
+      setTrigger(b.getAttribute('data-v'));
+    });
+  });
+
+  offEl.addEventListener('change', function () {
+    state.off = offEl.checked;
+    forcedByReduced = false;
+    applyOff();
+  });
+
+  stage.addEventListener('pointerenter', function () {
+    if (state.trigger !== 'hover' || state.off || reduced) return;
+    stage.classList.add('is-hover');
+    randomize(1);
+    clearTimers();
+    var my = gen;
+    timers.push(setInterval(function () {
+      if (my !== gen) return;
+      randomize(1);
+    }, Math.max(160, state.cycle * 1000 / 6)));
+  });
+
+  stage.addEventListener('pointerleave', function () {
+    stage.classList.remove('is-hover');
+    if (state.trigger === 'hover') {
+      resetOffsets();
+      clearTimers();
+    }
+  });
+
+  /* ── reduced-motion：自动降为静态 ────────────────────────────────── */
+  function onMotionChange() {
+    reduced = mq.matches;
+    if (reduced) {
+      if (!state.off) {
+        state.off = true;
+        forcedByReduced = true;
+      }
+      offEl.checked = true;
+      offEl.disabled = true;
+      hintEl.textContent = '系统偏好 reduce-motion：动画已降为静态对照，触发方式暂时不生效。';
+    } else {
+      if (forcedByReduced) {
+        state.off = false;
+        forcedByReduced = false;
+        offEl.checked = false;
+      }
+      offEl.disabled = false;
+      hintEl.textContent = '切片边界用百分比，位移用 px；元素尺寸变化时只重建条带，不重算位移。';
+    }
+    applyOff();
+  }
+
+  if (mq.addEventListener) mq.addEventListener('change', onMotionChange);
+  else if (mq.addListener) mq.addListener(onMotionChange);
+
+  /* ── 启动 ───────────────────────────────────────────────────────── */
+  buildSlices();
+  applyVars();
+  if (reduced) {
+    state.off = true;
+    forcedByReduced = true;
+    offEl.checked = true;
+    offEl.disabled = true;
+    hintEl.textContent = '系统偏好 reduce-motion：动画已降为静态对照，触发方式暂时不生效。';
+    glitch.classList.add('is-off');
+  } else {
+    randomize(1);
+  }
+  updateStatus();
+  if (!state.off) restart();
+})();
+</script>
+</body>
+</html>

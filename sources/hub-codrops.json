@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "site": "https://typanus.net/codrops/hub/",
+  "ref": "S15",
+  "fetched_at": "2026-11-27",
+  "note": "hub 页共约 65 个项目；这里只登记筛选后的候选，不抄全量清单。判断标准：与现有 22 条是否重复、能否取到源码、实现成本。",
+  "candidates": [
+    {
+      "key": "23-dithering",
+      "title": "Dithering Process Visualization with Three.js",
+      "url": "https://tympanus.net/Tutorials/VisualizingDitheringThreejs/",
+      "medium": "three-webgl",
+      "status": "已建"
+    },
+    {
+      "key": "24-css-glitch",
+      "title": "CSS Glitch Effect",
+      "url": "http://tympanus.net/Tutorials/CSSGlitchEffect/",
+      "medium": "css",
+      "status": "已建"
+    },
+    {
+      "key": "25-lens-refraction",
+      "title": "Progressively Enhanced WebGL Lens Refraction",
+      "url": "https://tympanus.net/Tutorials/WebGLLensRefraction",
+      "medium": "webgl",
+      "status": "候选：与 08 的降级策略可对照，但技术点是折射"
+    },
+    {
+      "key": "26-gommage",
+      "title": "Clair Obscur WebGPU Gommage Effect",
+      "url": "https://tympanus.net/Tutorials/WebGPUGommage",
+      "medium": "webgpu",
+      "status": "候选：TSL 溶解，与现有无重叠"
+    },
+    {
+      "key": "27-svg-clip-scroll",
+      "title": "Experimental On-Scroll Text Animations",
+      "url": "https://tympanus.net/Development/TextClipScroll",
+      "medium": "svg",
+      "status": "候选：SVG clip-path 逐字揭示"
+    },
+    {
+      "key": "28-shape-morph",
+      "title": "Organic SVG Shape Morph Ideas",
+      "url": "http://tympanus.net/Development/ShapeMorphIdeas/",
+      "medium": "svg",
+      "status": "候选：形变动画的插值策略"
+    },
+    {
+      "key": "29-grid-distortion",
+      "title": "Grid Distortion with RGB Shift (GPGPU)",
+      "url": "https://tympanus.net/Development/GridDistortionEffect/",
+      "medium": "webgl",
+      "status": "候选：GPGPU 位移纹理，与 07 转场不同"
+    },
+    {
+      "key": "30-atmos-gallery",
+      "title": "Atmospheric Depth Gallery",
+      "url": "https://tympanus.net/Tutorials/DepthGallery/",
+      "medium": "webgl",
+      "status": "候选：与 18 大气主题重叠，需先比边界"
+    },
+    {
+      "key": "31-elastic-grid",
+      "title": "Elastic Grid Scroll",
+      "url": "https://tympanus.net/Tutorials/ElasticGridScroll/",
+      "medium": "webgl",
+      "status": "候选：与 01 滚动相机同类，可能重复"
+    },
+    {
+      "key": "32-water",
+      "title": "Ultra Water",
+      "url": "https://gelatin.games/ultrawater",
+      "medium": "webgl",
+      "status": "候选：水体渲染，实现成本高"
+    }
+  ],
+  "pending_scan": [
+    "hub 页另有约 55 项未登记，多为 GSAP 滚动动效与文本动效；与 01/07/17 可能重叠，展开时先比对边界"
+  ]
+}

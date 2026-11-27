@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0.0",
+  "id": "24-css-glitch",
+  "title": "CSS 切片故障：clip-path 条带、位移与 text-shadow 色差",
+  "one_liner": "给标题加故障感时，整段 filter 或噪点图会先把字糊掉；切片数量、位移、色差与周期不拆开，调出来不是太脏就是看不出在动。",
+  "kind": "effect",
+  "depth": "baseline",
+  "tags": {
+    "technique": [
+      "clip-path",
+      "blend-mode",
+      "css-property"
+    ],
+    "medium": [
+      "css",
+      "dom"
+    ],
+    "use_case": [
+      "对照说明",
+      "交互演示",
+      "封面转场"
+    ],
+    "visual_style": [
+      "dark",
+      "hard-edge",
+      "editorial"
+    ]
+  },
+  "when_to_use": [
+    "标题或章节封面需要一个短暂的信号中断观感，正文不受影响。",
+    "要在纯 CSS 与少量 JS 之间划清边界：视觉由 clip-path 与 text-shadow 承担，JS 只写变量。",
+    "需要把故障强度做成可调参数，现场按投影亮度收放切片数与色差。",
+    "要演示 prefers-reduced-motion 的降级路径：CSS 动画与 JS 定时器一起停。"
+  ],
+  "when_not_to_use": [
+    "正文、表格或长段落：切片位移会直接破坏可读性。",
+    "需要真实的画面撕裂或逐像素位移：这里只有条带平移，没有重采样。",
+    "低端设备上同时开 30 片以上并保持 60fps：每片都是一个独立合成层。",
+    "打印或导出 PDF：动画与混合模式不会保留，只剩一帧错位文字。"
+  ],
+  "runtime": {
+    "integration": "copy-paste",
+    "external_deps": [],
+    "fonts": [
+      "系统中文黑体：PingFang SC / Microsoft YaHei / Noto Sans CJK SC",
+      "系统等宽：ui-monospace / Cascadia Mono / Consolas"
+    ]
+  },
+  "size": {
+    "entry_kb": 364,
+    "runtime_kb": 22,
+    "heaviest_file": "preview/thumb.png"
+  },
+  "perf": {
+    "tier": "light",
+    "gpu": "compositor",
+    "webgl_contexts": 0,
+    "device_floor": "Chrome 90 及以上；14 片各建一个合成层，切片超过 24 片或窗口很宽时合成开销上升，低端机建议压到 12 片以内。"
+  },
+  "source": {
+    "origin": "remote",
+    "ref": "S15",
+    "author": "Codrops / 原作者见页面",
+    "note": "2026-11-27 访问。取 S15 的 css/demo1.css 中 --gap-horizontal 10px、--gap-vertical 5px、--time-anim 4s，以及 glitch-anim-text 的 clip-path 条带与 translate3d 写法；原件是五层图片，文字版、text-shadow 色差、触发方式与控件为本题重写。原作者 Manoela Ilic，文章 2017-12-21。"
+  },
+  "params": [
+    {
+      "name": "切片数量",
+      "type": "number",
+      "default": 14,
+      "range": "3–32",
+      "effect": "条带数量。片数越多，单条越薄，故障看起来越细碎；超过 24 片后每条不足一行字高，笔画会被切得难以辨认。"
+    },
+    {
+      "name": "每片位移幅度",
+      "type": "number",
+      "default": 10,
+      "range": "0–28 px",
+      "effect": "每片的基础横向位移。0 时只剩色差与背景带；超过字重的两倍后，相邻条带会完全断开，字变成碎片。"
+    },
+    {
+      "name": "色差偏移量",
+      "type": "number",
+      "default": 6,
+      "range": "0–14 px",
+      "effect": "两层色差副本的偏移量，同时作用于 ghost 层与每片的 text-shadow。0 时色差层透明；超过 8px 后红蓝边会盖住笔画，深色底上尤其明显。"
+    },
+    {
+      "name": "动画周期",
+      "type": "number",
+      "default": 4,
+      "range": "1.5–8 s",
+      "effect": "抖动关键帧的周期，也是定时随机的间隔基准。低于 2s 会显得焦躁；高于 6s 时一次抖动结束后有很长的静置，适合演讲停顿。"
+    },
+    {
+      "name": "触发方式",
+      "type": "string",
+      "default": "always",
+      "range": "always / hover / random",
+      "effect": "常驻持续抖动；悬停只在指针进入舞台时启动，离开归零；定时随机按周期爆发约 210ms，再回到静置。"
+    }
+  ],
+  "pitfalls": [
+    "clip-path 的百分比相对元素自身的 border box。标题换行、字体回退或 line-height 改变时，盒高跟着变，按 px 预算的条带边界会整体错位；边界与位移不要混用两套坐标，切片数量变化时重建条带。",
+    "多层 text-shadow 色差在深色底上很容易糊成一团。红蓝两色的不透明度要压到 0.6 以下，偏移不要超过字重的 1.5 倍；否则远看只剩一团彩色描边，笔画本身消失。",
+    "prefers-reduced-motion 只会停掉 CSS 动画，停不掉 setInterval 与 setTimeout。如果定时随机还在跑，切片位移仍会跳；命中 reduce 时要把定时器一起清掉，并把位移归零。",
+    "故障层放在正文上会直接破坏可读性。它只适合标题、章节号或装饰位；正文要保持常规排版，切片层用 aria-hidden 隔离，避免读屏重复朗读。",
+    "每一片都是一个带 clip-path 与 transform 的合成层。片数从 14 加到 32 时，合成开销接近翻倍；在 1440 宽、低端核显上会看到掉帧，优先减片数而不是减色差。"
+  ],
+  "ppt_compat": {
+    "verdict": "screenshot",
+    "reasons": [
+      "单帧能完整保留条带错位与色差边，足以说明效果",
+      "clip-path 与 text-shadow 在截图里不失真，不需要 PPTX 对象",
+      "只有定时与随机节奏无法进静态页，需要旁注说明"
+    ],
+    "fallback": "截三帧并排：静置（关闭动画）、常驻位移、色差最强；三帧用同一标题与同一底色，旁注写清各自的切片数与位移值。"
+  },
+  "variants": [
+    {
+      "name": "单层色差版",
+      "description": "去掉切片，只保留两层 ghost 与 text-shadow，得到轻微的色差抖动，适合字号较小的标题。"
+    },
+    {
+      "name": "图片切片版",
+      "description": "把文字换成图片，沿用原件的五层 glitch__img 与 background-blend-mode，色差用背景色叠加而不是 text-shadow。"
+    },
+    {
+      "name": "静态三帧版",
+      "description": "把静置、位移、色差三组参数烘焙成三张截图，去掉全部控件，用于 PPTX 或打印。"
+    }
+  ],
+  "related": [
+    "16-post-grade"
+  ]
+}

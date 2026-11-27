@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-27T21:06:29+08:00",
+  "generated_at": "2026-11-27T21:25:45+08:00",
   "generator": "scripts/build_index.py",
   "repo": {
     "name": "visual-atlas",
@@ -8,10 +8,10 @@
   },
   "canonical": "AGENTS.md",
   "counts": {
-    "total": 22,
+    "total": 24,
     "deep": 8,
     "by_ppt": {
-      "screenshot": 16,
+      "screenshot": 18,
       "safe": 2,
       "html_only": 4
     }
@@ -641,11 +641,69 @@
       "source": "S12",
       "path": "entries/22-academic-layout/",
       "demo": "entries/22-academic-layout/demo/index.html"
+    },
+    {
+      "id": "23-dithering",
+      "title": "抖动四格：同一张渐变在无抖动、Bayer 4×4、Bayer 8×8、Floyd–Steinberg 下的色阶差",
+      "one_liner": "讲色阶压缩时，一张静态渐变图只能说明「变少了」，说不清 Bayer 的固定点阵与误差扩散的随机颗粒差在哪；色阶、矩阵、扩散三个变量不并排，听众分不清是矩阵在变还是色阶在变。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "post-process",
+        "halftone"
+      ],
+      "medium": [
+        "canvas2d",
+        "dom"
+      ],
+      "use_case": [
+        "对照说明",
+        "交互演示",
+        "方法论流程讲解"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S15",
+      "path": "entries/23-dithering/",
+      "demo": "entries/23-dithering/demo/index.html"
+    },
+    {
+      "id": "24-css-glitch",
+      "title": "CSS 切片故障：clip-path 条带、位移与 text-shadow 色差",
+      "one_liner": "给标题加故障感时，整段 filter 或噪点图会先把字糊掉；切片数量、位移、色差与周期不拆开，调出来不是太脏就是看不出在动。",
+      "kind": "effect",
+      "depth": "baseline",
+      "tech": [
+        "clip-path",
+        "blend-mode",
+        "css-property"
+      ],
+      "medium": [
+        "css",
+        "dom"
+      ],
+      "use_case": [
+        "对照说明",
+        "交互演示",
+        "封面转场"
+      ],
+      "perf": "light",
+      "contexts": 0,
+      "ppt": "screenshot",
+      "integration": "copy-paste",
+      "source": "S15",
+      "path": "entries/24-css-glitch/",
+      "demo": "entries/24-css-glitch/demo/index.html"
     }
   ],
   "tag_index": {
     "atmosphere-scattering": [
       "18-atmosphere"
+    ],
+    "blend-mode": [
+      "24-css-glitch"
     ],
     "bloom": [
       "16-post-grade"
@@ -655,7 +713,8 @@
     ],
     "clip-path": [
       "05-hud-system",
-      "07-deck-transition"
+      "07-deck-transition",
+      "24-css-glitch"
     ],
     "color-mix": [
       "10-css-cabinet"
@@ -676,7 +735,8 @@
     ],
     "css-property": [
       "10-css-cabinet",
-      "17-glyph-atlas"
+      "17-glyph-atlas",
+      "24-css-glitch"
     ],
     "degraded-fallback": [
       "05-hud-system",
@@ -702,7 +762,8 @@
       "12-gray-scott"
     ],
     "halftone": [
-      "16-post-grade"
+      "16-post-grade",
+      "23-dithering"
     ],
     "hud-overlay": [
       "05-hud-system"
@@ -728,7 +789,8 @@
     "post-process": [
       "02-paper-wgsl",
       "07-deck-transition",
-      "16-post-grade"
+      "16-post-grade",
+      "23-dithering"
     ],
     "preserve-3d": [
       "07-deck-transition",
@@ -813,17 +875,22 @@
       "14-dft-outline",
       "15-karplus-strong",
       "16-post-grade",
-      "18-atmosphere"
+      "18-atmosphere",
+      "23-dithering",
+      "24-css-glitch"
     ],
     "对照说明": [
       "10-css-cabinet",
       "18-atmosphere",
-      "22-academic-layout"
+      "22-academic-layout",
+      "23-dithering",
+      "24-css-glitch"
     ],
     "封面转场": [
       "02-paper-wgsl",
       "07-deck-transition",
-      "21-roadshow-layout"
+      "21-roadshow-layout",
+      "24-css-glitch"
     ],
     "数据规模对比": [
       "21-roadshow-layout"
@@ -834,7 +901,8 @@
       "14-dft-outline",
       "15-karplus-strong",
       "16-post-grade",
-      "22-academic-layout"
+      "22-academic-layout",
+      "23-dithering"
     ],
     "时间线推进": [
       "01-scroll-camera"

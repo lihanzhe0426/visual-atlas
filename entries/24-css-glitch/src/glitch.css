@@ -1,0 +1,115 @@
+/* glitch.css — 文字切片故障
+ *
+ * 结构：
+ *   .glitch-stage[data-trigger="always|hover|random"]
+ *     .glitch-title
+ *       .glitch-title__base      正常文字，决定盒子尺寸
+ *       .glitch-title__ghost     两层色差副本（screen 混合）
+ *       .glitch-title__slices    JS 生成的条带容器
+ *         .glitch-title__slice   clip-path 条带 + translate3d
+ *
+ * 颜色全部走 tokens；--ca 控制色差偏移，--cycle 控制抖动周期。
+ * 条带边界用百分比，位移用 px，两者不要混在同一个坐标系里算。
+ */
+
+.glitch-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-sunken);
+  isolation: isolate;
+}
+
+.glitch-title {
+  position: relative;
+  margin: 0;
+  color: var(--ink);
+  font: 400 clamp(58px, 8.8vw, 126px)/1.08 var(--font-display);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  --ca: 6px;
+  --cycle: 4s;
+  --ghost: 0.75;
+}
+
+.glitch-title__base {
+  position: relative;
+  display: block;
+  color: var(--ink);
+}
+
+.glitch-title__ghost {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  mix-blend-mode: screen;
+}
+.glitch-title__ghost--a {
+  color: var(--warn);
+  opacity: calc(var(--ghost) * 0.5);
+  transform: translate3d(calc(var(--ca) * -1.05), 0, 0);
+}
+.glitch-title__ghost--b {
+  color: var(--focus);
+  opacity: calc(var(--ghost) * 0.42);
+  transform: translate3d(calc(var(--ca) * 1.05), calc(var(--ca) * 0.14), 0);
+}
+
+.glitch-title__slices {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.glitch-title__slice {
+  position: absolute;
+  inset: 0;
+  display: block;
+  clip-path: inset(var(--top, 0%) 0 var(--bot, 0%) 0);
+  transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0);
+  animation: glitch-slice-jitter var(--cycle) steps(1, end) infinite;
+  animation-delay: var(--delay, 0s);
+  animation-play-state: paused;
+  will-change: transform;
+}
+.glitch-title__slice > span {
+  display: block;
+  white-space: nowrap;
+  color: var(--ink);
+  text-shadow:
+    calc(var(--ca) * -0.55) 0 0 color-mix(in srgb, var(--warn) 62%, transparent),
+    calc(var(--ca) * 0.55) 0 0 color-mix(in srgb, var(--focus) 58%, transparent);
+}
+.glitch-title__slice.is-band {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+/* 触发方式：只切 animation-play-state，不改关键帧 */
+.glitch-stage[data-trigger="always"] .glitch-title__slice { animation-play-state: running; }
+.glitch-stage[data-trigger="hover"] .glitch-title__slice { animation-play-state: paused; }
+.glitch-stage[data-trigger="hover"].is-hover .glitch-title__slice { animation-play-state: running; }
+.glitch-stage[data-trigger="random"] .glitch-title__slice { animation-play-state: paused; }
+.glitch-stage[data-trigger="random"].is-burst .glitch-title__slice { animation-play-state: running; }
+
+@keyframes glitch-slice-jitter {
+  0%   { transform: translate3d(var(--dx), var(--dy), 0); }
+  17%  { transform: translate3d(calc(var(--dx) * -0.45), 0, 0); }
+  33%  { transform: translate3d(calc(var(--dx) * 0.92), var(--dy), 0) skewX(-1.4deg); }
+  51%  { transform: translate3d(calc(var(--dx) * -0.18), 0, 0); }
+  68%  { transform: translate3d(calc(var(--dx) * 1.12), calc(var(--dy) * -0.6), 0); }
+  84%  { transform: translate3d(calc(var(--dx) * 0.36), var(--dy), 0) skewX(0.9deg); }
+  100% { transform: translate3d(var(--dx), var(--dy), 0); }
+}
+
+/* 静态对照：切片与色差层一起退场 */
+.glitch-title.is-off .glitch-title__slice,
+.glitch-title.is-off .glitch-title__ghost { display: none; }
+
+/* 系统偏好 reduce：CSS 动画停掉；JS 定时器由 glitch.js 一并停掉 */
+@media (prefers-reduced-motion: reduce) {
+  .glitch-title__slice { animation: none; }
+  .glitch-title__ghost { opacity: 0; }
+}

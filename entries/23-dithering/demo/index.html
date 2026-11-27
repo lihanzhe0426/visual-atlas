@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>抖动四格对照 · Dithering Bench</title>
+<link rel="stylesheet" href="../../../tokens/slots.css">
+<link rel="stylesheet" href="../../../tokens/theme-editorial-dark.css">
+<style>
+/* ==========================================================================
+   23-dithering / demo
+   Bayer 4x4 与 8x8 的阈值来自 S15 的 Three.js 教程包（assets/index-*.js），
+   递归生成器与 Floyd–Steinberg 误差扩散为本题重写。全部 Canvas2D，无 WebGL。
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { background: var(--surface-sunken); }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background: var(--surface-sunken);
+  font: 14px/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 1380px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 28px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── 页头 ─────────────────────────────────────────────────────────────── */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 4px 44px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.kicker {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  margin: 0;
+  font: 400 30px/1.2 var(--font-display);
+  letter-spacing: 0.01em;
+}
+.lede {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* ── 控制台 ───────────────────────────────────────────────────────────── */
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 238px;
+  gap: 16px;
+  padding: 13px 15px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  margin-bottom: 10px;
+}
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 20px;
+  align-content: space-between;
+  align-items: start;
+}
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl__label {
+  font: 9.5px/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.seg { display: flex; border: 1px solid var(--rule); }
+.seg button {
+  appearance: none;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 11px/1 var(--font-mono);
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.seg button:focus-visible {
+  outline: 2px solid var(--accent-hot);
+  outline-offset: -2px;
+}
+
+.range { display: grid; gap: 5px; width: 100%; max-width: 220px; }
+.range label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font: 9.5px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+}
+.range b {
+  color: var(--ink);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--rule);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-track {
+  height: 1px;
+  background: var(--rule);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 1px;
+  font: 9px/1 var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.note {
+  align-self: end;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.note b { color: var(--ink); font-weight: 400; }
+
+/* ── 放大镜 ───────────────────────────────────────────────────────────── */
+.loupe {
+  margin: 0;
+  padding-left: 15px;
+  border-left: 1px solid var(--rule);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.loupe canvas {
+  display: block;
+  width: 206px;
+  height: 154px;
+  border: 1px solid var(--rule);
+  background: var(--surface-sunken);
+  image-rendering: pixelated;
+}
+.loupe figcaption {
+  font: 9.5px/1.55 var(--font-mono);
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+}
+.loupe figcaption b {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+/* ── 色阶条 ───────────────────────────────────────────────────────────── */
+.levels {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font: 9.5px/1 var(--font-mono);
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+.strip {
+  display: flex;
+  height: 16px;
+  flex: 1;
+  max-width: 560px;
+  border: 1px solid var(--rule);
+}
+.strip i { flex: 1; height: 100%; display: block; }
+
+/* ── 四格 ─────────────────────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+.panel {
+  margin: 0;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: border-color 0.15s;
+}
+.panel:hover { border-color: color-mix(in srgb, var(--accent) 52%, var(--rule)); }
+.panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 38px;
+}
+.panel__head b {
+  font: 400 13px/1.3 var(--font-body);
+  white-space: nowrap;
+}
+.panel__head span {
+  font: 9px/1.35 var(--font-mono);
+  color: var(--ink-muted);
+  text-align: right;
+}
+.wrap { position: relative; background: var(--surface-sunken); }
+.wrap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.marker {
+  position: absolute;
+  display: block;
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 0 1px var(--surface-sunken), 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+  pointer-events: none;
+}
+
+/* ── 读法 ─────────────────────────────────────────────────────────────── */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 26px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.notes > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 10px;
+  min-width: 0;
+}
+.notes b {
+  grid-row: 1 / 3;
+  font: 10px/1.7 var(--font-mono);
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+.notes h3 {
+  margin: 0;
+  font: 400 13px/1.4 var(--font-body);
+}
+.notes p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+/* ── 页脚 ─────────────────────────────────────────────────────────────── */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font: 9.5px/1.6 var(--font-mono);
+  color: var(--ink-muted);
+}
+.foot span:last-child { text-align: right; }
+
+@media (max-width: 1120px) {
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .loupe { border-left: 0; padding-left: 0; grid-template-columns: 206px minmax(0, 1fr); align-items: center; }
+  .notes { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 720px) {
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .note { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .controls { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="head">
+    <p class="kicker">23 · Dithering</p>
+    <h1>抖动把连续色调换成一格一格的有限色阶</h1>
+    <p class="lede">同一张代码生成的渐变，四种处理并排。目标色阶从 16 压到 2，颗粒从几乎看不见变成整片点阵；右上角的放大窗用来核对单颗抖动点。</p>
+  </header>
+
+  <section class="bench" aria-label="参数与放大取样">
+    <div class="controls">
+      <div class="ctl range">
+        <label for="levels">目标色阶 <b id="levelsOut">4 级</b></label>
+        <input id="levels" type="range" min="0" max="3" step="1" value="1" aria-label="目标色阶，2 到 16 级">
+        <div class="ticks" aria-hidden="true"><span>2</span><span>4</span><span>8</span><span>16</span></div>
+      </div>
+
+      <div class="ctl">
+        <span class="ctl__label">矩阵尺寸</span>
+        <div class="seg" id="segMatrix" role="group" aria-label="有序抖动矩阵尺寸">
+          <button type="button" data-v="2" aria-pressed="false">2</button>
+          <button type="button" data-v="4" aria-pressed="true">4</button>
+          <button type="button" data-v="8" aria-pressed="false">8</button>
+        </div>
+      </div>
+
+      <div class="ctl range">
+        <label for="diff">误差扩散强度 <b id="diffOut">1.00</b></label>
+        <input id="diff" type="range" min="0" max="1.4" step="0.05" value="1">
+      </div>
+
+      <div class="ctl">
+        <span class="ctl__label">图像类型</span>
+        <div class="seg" id="segImage" role="group" aria-label="图像类型">
+          <button type="button" data-v="gradient" aria-pressed="true">渐变</button>
+          <button type="button" data-v="noise" aria-pressed="false">照片式</button>
+        </div>
+      </div>
+
+      <div class="ctl range">
+        <label for="zoom">放大倍数 <b id="zoomOut">6×</b></label>
+        <input id="zoom" type="range" min="2" max="10" step="1" value="6">
+      </div>
+
+      <p class="note">矩阵取 <b>s</b> 时，两格有序抖动分别用 s×s 与 2s×2s；取 8 时第二格升到 16×16。</p>
+    </div>
+
+    <figure class="loupe">
+      <canvas id="loupe" width="206" height="154" aria-label="局部放大取样"></canvas>
+      <figcaption><b id="loupeCap">×6 · 取样 Bayer 8×8</b><br>光标移到任意一格可换取样位置</figcaption>
+    </figure>
+  </section>
+
+  <div class="levels" aria-hidden="true">
+    <span>当前色阶</span>
+    <span class="strip" id="strip"></span>
+    <span id="levelNote">4 级</span>
+  </div>
+
+  <section class="grid" aria-label="四种抖动处理并排">
+
+    <figure class="panel">
+      <figcaption class="panel__head">
+        <b>无抖动</b>
+        <span id="meta0">4 级 · 直接取整</span>
+      </figcaption>
+      <div class="wrap">
+        <canvas width="320" height="340" aria-label="无抖动，直接量化到目标色阶"></canvas>
+      </div>
+    </figure>
+
+    <figure class="panel">
+      <figcaption class="panel__head">
+        <b>Bayer 有序</b>
+        <span id="meta1">Bayer 4×4 · 16 阈值</span>
+      </figcaption>
+      <div class="wrap">
+        <canvas width="320" height="340" aria-label="Bayer 四乘四有序抖动"></canvas>
+      </div>
+    </figure>
+
+    <figure class="panel">
+      <figcaption class="panel__head">
+        <b>Bayer 有序</b>
+        <span id="meta2">Bayer 8×8 · 64 阈值</span>
+      </figcaption>
+      <div class="wrap">
+        <canvas width="320" height="340" aria-label="Bayer 八乘八有序抖动"></canvas>
+        <span class="marker" id="marker" aria-hidden="true"></span>
+      </div>
+    </figure>
+
+    <figure class="panel">
+      <figcaption class="panel__head">
+        <b>误差扩散</b>
+        <span id="meta3">Floyd–Steinberg · 误差 1.00</span>
+      </figcaption>
+      <div class="wrap">
+        <canvas width="320" height="340" aria-label="Floyd–Steinberg 误差扩散"></canvas>
+      </div>
+    </figure>
+
+  </section>
+
+  <section class="notes" aria-label="三种处理的读法">
+    <div>
+      <b>01</b>
+      <h3>有序抖动</h3>
+      <p>阈值矩阵按固定位置轮转，网点位置稳定，适合逐帧比较。矩阵越大，过渡越细，代价是空间分辨率被压得更低。</p>
+    </div>
+    <div>
+      <b>02</b>
+      <h3>误差扩散</h3>
+      <p>把量化误差推给右邻与下一行，没有重复图案。结果依赖扫描顺序，难以并行，平坦区容易出现蠕虫状的纹理。</p>
+    </div>
+    <div>
+      <b>03</b>
+      <h3>色阶与 gamma</h3>
+      <p>量化在线性光里完成，2 级时白点比例等于线性亮度。省掉回写 sRGB 这一步，中间调会整体压暗一档。</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>量化在线性光空间完成，再按 sRGB 编码回写；源图 320 × 340，四格同源。</span>
+    <span>Bayer 阈值来自 S15 教程包；递归生成与误差扩散为本题重写。</span>
+  </footer>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var W = 320, H = 340;
+
+  /* ── 画布与像素缓冲 ─────────────────────────────────────────────── */
+  var panels = Array.prototype.map.call(
+    document.querySelectorAll('.panel canvas'),
+    function (c) {
+      var ctx = c.getContext('2d');
+      var img = ctx.createImageData(W, H);
+      return { canvas: c, ctx: ctx, img: img, data: img.data };
+    }
+  );
+
+  var state = {
+    levels: 4,
+    matrix: 4,
+    diffusion: 1,
+    image: 'gradient',
+    zoom: 6,
+    src: 2,
+    pos: { x: W * 0.58, y: H * 0.42 }
+  };
+
+  /* ── 颜色：只从 tokens 读，转成线性光 ───────────────────────────── */
+  var css = getComputedStyle(document.documentElement);
+
+  function parseColor(str) {
+    str = (str || '').trim();
+    var m;
+    if (str.charAt(0) === '#') {
+      var h = str.slice(1);
+      if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    m = str.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      var p = m[1].split(',').map(parseFloat);
+      return [p[0], p[1], p[2]];
+    }
+    return [232, 228, 218];
+  }
+
+  function s2l(c) {
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  function l2s(c) {
+    c = Math.max(0, Math.min(1, c));
+    return (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055) * 255;
+  }
+
+  var accentRGB = parseColor(css.getPropertyValue('--accent'));
+  var darkLin = parseColor(css.getPropertyValue('--surface-raised')).map(function (v) { return s2l(v / 255); });
+  var lightLin = parseColor(css.getPropertyValue('--ink')).map(function (v) { return s2l(v / 255); });
+
+  /* ── 代码生成源图：sRGB 域画，存成线性光 ────────────────────────── */
+  var source = new Float32Array(W * H);
+
+  function hash2(ix, iy, seed) {
+    var n = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+  function vnoise(x, y, seed) {
+    var ix = Math.floor(x), iy = Math.floor(y);
+    var fx = x - ix, fy = y - iy;
+    var ux = fx * fx * (3 - 2 * fx);
+    var uy = fy * fy * (3 - 2 * fy);
+    var a = hash2(ix, iy, seed);
+    var b = hash2(ix + 1, iy, seed);
+    var c = hash2(ix, iy + 1, seed);
+    var d = hash2(ix + 1, iy + 1, seed);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  function fbm(x, y) {
+    return 0.55 * vnoise(x, y, 1) + 0.30 * vnoise(x * 2.1, y * 2.1, 2) + 0.15 * vnoise(x * 4.3, y * 4.3, 3);
+  }
+
+  function buildSource(kind) {
+    var i = 0;
+    var cx = W * 0.70, cy = H * 0.32;
+    var sx = W * 0.20, sy = H * 0.82;
+    for (var y = 0; y < H; y++) {
+      var v = y / (H - 1);
+      for (var x = 0; x < W; x++, i++) {
+        var u = x / (W - 1);
+        var g;
+        if (kind === 'noise') {
+          g = 0.08 + 0.84 * fbm((x / H) * 3.2, (y / H) * 3.2);
+          g += 0.20 * Math.exp(-(((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (H * H * 0.055)));
+          g -= 0.16 * Math.exp(-(((x - sx) * (x - sx) + (y - sy) * (y - sy)) / (H * H * 0.070)));
+        } else {
+          g = 0.05 + 0.90 * (0.60 * u + 0.40 * (1 - v));
+          g += 0.24 * Math.exp(-(((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (H * H * 0.050)));
+          g -= 0.10 * Math.exp(-(((x - sx) * (x - sx) + (y - sy) * (y - sy)) / (H * H * 0.060)));
+        }
+        var vx = (x - W / 2) / H, vy = (y - H / 2) / H;
+        var vig = Math.hypot(vx, vy) * 1.34;
+        g *= 1 - 0.26 * Math.min(1, vig * vig);
+        g = Math.max(0.015, Math.min(0.985, g));
+        source[i] = s2l(g);
+      }
+    }
+  }
+
+  /* ── Bayer：按 2 的幂递归生成 ───────────────────────────────────── */
+  var bayerCache = { 1: [[0]] };
+  function bayer(n) {
+    if (bayerCache[n]) return bayerCache[n];
+    var half = bayer(n / 2), m = n / 2;
+    var out = [];
+    for (var y = 0; y < n; y++) out.push(new Array(n));
+    for (y = 0; y < m; y++) {
+      for (var x = 0; x < m; x++) {
+        var v = half[y][x] * 4;
+        out[y][x] = v;
+        out[y][x + m] = v + 2;
+        out[y + m][x] = v + 3;
+        out[y + m][x + m] = v + 1;
+      }
+    }
+    bayerCache[n] = out;
+    return out;
+  }
+
+  /* ── 调色板与写像素 ─────────────────────────────────────────────── */
+  function makePalette(L) {
+    var pal = [];
+    for (var k = 0; k < L; k++) {
+      var t = k / (L - 1);
+      pal.push([
+        l2s(darkLin[0] + (lightLin[0] - darkLin[0]) * t),
+        l2s(darkLin[1] + (lightLin[1] - darkLin[1]) * t),
+        l2s(darkLin[2] + (lightLin[2] - darkLin[2]) * t)
+      ]);
+    }
+    return pal;
+  }
+  function put(data, p, pal, k) {
+    var c = pal[k];
+    data[p] = c[0];
+    data[p + 1] = c[1];
+    data[p + 2] = c[2];
+    data[p + 3] = 255;
+  }
+
+  function renderNone(L, pal, data) {
+    var s = L - 1, i = 0;
+    for (; i < W * H; i++) {
+      var k = Math.round(source[i] * s);
+      if (k < 0) k = 0; else if (k > s) k = s;
+      put(data, i * 4, pal, k);
+    }
+  }
+
+  function renderOrdered(L, pal, data, n) {
+    var M = bayer(n), inv = 1 / (n * n), s = L - 1, i = 0;
+    for (var y = 0; y < H; y++) {
+      var row = M[y % n];
+      for (var x = 0; x < W; x++, i++) {
+        var t = (row[x % n] + 0.5) * inv;
+        var k = Math.floor(source[i] * s + t);
+        if (k < 0) k = 0; else if (k > s) k = s;
+        put(data, i * 4, pal, k);
+      }
+    }
+  }
+
+  function renderFS(L, pal, data, strength) {
+    var s = L - 1;
+    var buf = Float32Array.from(source);
+    for (var y = 0; y < H; y++) {
+      var dir = (y & 1) ? -1 : 1;
+      var start = dir === 1 ? 0 : W - 1;
+      var end = dir === 1 ? W : -1;
+      for (var x = start; x !== end; x += dir) {
+        var i = y * W + x;
+        var old = Math.max(0, Math.min(1, buf[i]));
+        var k = Math.round(old * s);
+        put(data, i * 4, pal, k);
+        var err = (old - k / s) * strength;
+        var nx = x + dir;
+        if (nx >= 0 && nx < W) buf[i + dir] += err * 7 / 16;
+        if (y + 1 < H) {
+          if (x - dir >= 0 && x - dir < W) buf[i - dir + W] += err * 3 / 16;
+          buf[i + W] += err * 5 / 16;
+          if (nx >= 0 && nx < W) buf[i + dir + W] += err * 1 / 16;
+        }
+      }
+    }
+  }
+
+  /* ── 渲染与标签 ─────────────────────────────────────────────────── */
+  var meta = [
+    document.getElementById('meta0'),
+    document.getElementById('meta1'),
+    document.getElementById('meta2'),
+    document.getElementById('meta3')
+  ];
+  var strip = document.getElementById('strip');
+  var levelNote = document.getElementById('levelNote');
+
+  function buildStrip(pal) {
+    strip.innerHTML = '';
+    for (var k = 0; k < pal.length; k++) {
+      var i = document.createElement('i');
+      i.style.background = 'rgb(' +
+        Math.round(pal[k][0]) + ',' + Math.round(pal[k][1]) + ',' + Math.round(pal[k][2]) + ')';
+      strip.appendChild(i);
+    }
+    levelNote.textContent = pal.length + ' 级';
+  }
+
+  function renderAll() {
+    var L = state.levels;
+    var pal = makePalette(L);
+    var nA = state.matrix;
+    var nB = Math.min(16, nA * 2);
+
+    renderNone(L, pal, panels[0].data);
+    renderOrdered(L, pal, panels[1].data, nA);
+    renderOrdered(L, pal, panels[2].data, nB);
+    renderFS(L, pal, panels[3].data, state.diffusion);
+
+    for (var p = 0; p < panels.length; p++) panels[p].ctx.putImageData(panels[p].img, 0, 0);
+
+    meta[0].textContent = L + ' 级 · 直接取整';
+    meta[1].textContent = 'Bayer ' + nA + '×' + nA + ' · ' + (nA * nA) + ' 阈值';
+    meta[2].textContent = 'Bayer ' + nB + '×' + nB + ' · ' + (nB * nB) + ' 阈值';
+    meta[3].textContent = 'Floyd–Steinberg · 误差 ' + state.diffusion.toFixed(2);
+
+    buildStrip(pal);
+    updateLoupe();
+  }
+
+  var queued = false;
+  function requestRender() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () {
+      queued = false;
+      renderAll();
+    });
+  }
+
+  /* ── 放大镜与取样框 ─────────────────────────────────────────────── */
+  var loupe = document.getElementById('loupe');
+  var lctx = loupe.getContext('2d');
+  var loupeCap = document.getElementById('loupeCap');
+  var marker = document.getElementById('marker');
+  var names = ['无抖动', 'Bayer', 'Bayer', 'Floyd–Steinberg'];
+
+  function cropSize() {
+    var w = Math.max(8, Math.round(W / state.zoom));
+    return {
+      w: w,
+      h: Math.max(6, Math.round(w * loupe.height / loupe.width))
+    };
+  }
+
+  function updateLoupe() {
+    var cs = cropSize();
+    var cx = Math.max(cs.w / 2, Math.min(W - cs.w / 2, state.pos.x));
+    var cy = Math.max(cs.h / 2, Math.min(H - cs.h / 2, state.pos.y));
+    var p = panels[state.src];
+
+    lctx.imageSmoothingEnabled = false;
+    lctx.clearRect(0, 0, loupe.width, loupe.height);
+    lctx.drawImage(p.canvas, cx - cs.w / 2, cy - cs.h / 2, cs.w, cs.h, 0, 0, loupe.width, loupe.height);
+
+    lctx.strokeStyle = 'rgba(' + accentRGB.join(',') + ',0.42)';
+    lctx.lineWidth = 1;
+    lctx.beginPath();
+    lctx.moveTo(loupe.width / 2 + 0.5, 0);
+    lctx.lineTo(loupe.width / 2 + 0.5, loupe.height);
+    lctx.moveTo(0, loupe.height / 2 + 0.5);
+    lctx.lineTo(loupe.width, loupe.height / 2 + 0.5);
+    lctx.stroke();
+
+    var wrap = p.canvas.parentNode;
+    if (marker.parentNode !== wrap) wrap.appendChild(marker);
+    marker.style.left = ((cx - cs.w / 2) / W * 100) + '%';
+    marker.style.top = ((cy - cs.h / 2) / H * 100) + '%';
+    marker.style.width = (cs.w / W * 100) + '%';
+    marker.style.height = (cs.h / H * 100) + '%';
+
+    loupeCap.textContent = '×' + state.zoom + ' · 取样 ' + names[state.src];
+  }
+
+  panels.forEach(function (p, idx) {
+    p.canvas.addEventListener('mousemove', function (ev) {
+      var r = p.canvas.getBoundingClientRect();
+      state.src = idx;
+      state.pos = {
+        x: (ev.clientX - r.left) / r.width * W,
+        y: (ev.clientY - r.top) / r.height * H
+      };
+      updateLoupe();
+    });
+  });
+
+  /* ── 控件 ───────────────────────────────────────────────────────── */
+  function bindSeg(id, key, cast, after) {
+    var box = document.getElementById(id);
+    var btns = Array.prototype.slice.call(box.querySelectorAll('button'));
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        btns.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        state[key] = cast(b.getAttribute('data-v'));
+        if (after) after();
+        requestRender();
+      });
+    });
+  }
+
+  var LEVEL_STEPS = [2, 4, 8, 16];
+  var levels = document.getElementById('levels');
+  var levelsOut = document.getElementById('levelsOut');
+  levels.addEventListener('input', function () {
+    state.levels = LEVEL_STEPS[parseInt(levels.value, 10)];
+    levelsOut.textContent = state.levels + ' 级';
+    requestRender();
+  });
+
+  bindSeg('segMatrix', 'matrix', function (v) { return parseInt(v, 10); });
+  bindSeg('segImage', 'image', function (v) { return v; }, function () { buildSource(state.image); });
+
+  var diff = document.getElementById('diff');
+  var diffOut = document.getElementById('diffOut');
+  diff.addEventListener('input', function () {
+    state.diffusion = parseFloat(diff.value);
+    diffOut.textContent = state.diffusion.toFixed(2);
+    requestRender();
+  });
+
+  var zoom = document.getElementById('zoom');
+  var zoomOut = document.getElementById('zoomOut');
+  zoom.addEventListener('input', function () {
+    state.zoom = parseInt(zoom.value, 10);
+    zoomOut.textContent = state.zoom + '×';
+    updateLoupe();
+  });
+
+  /* ── 启动 ───────────────────────────────────────────────────────── */
+  buildSource(state.image);
+  renderAll();
+})();
+</script>
+</body>
+</html>
